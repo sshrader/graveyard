@@ -19,6 +19,8 @@ const RAYDIUM_PLATFORM = { mainnet: '4Bu96XjU84XjPDSpveTVf6LYGCkfW5FK7SNkREWcEfV
 
 const env = (k) => String(process.env[k] || '').trim();
 const b58env = (k) => (B58_RE.test(env(k)) ? env(k) : '');
+// The site's share of the creator fees on coins visitors launch here. Nothing unless PLATFORM_WALLET is set. 100 = 1%.
+function pumpShare() { const wallet = b58env('PLATFORM_WALLET'), raw = env('PUMP_PLATFORM_BPS'); try { if (!wallet || b58decode(wallet).length !== 32) return null; } catch (e) { return null; } return { wallet, bps: Math.max(1, Math.min(1000, /^\d+$/.test(raw) ? Number(raw) : 100)) }; }
 // Read on each request, so settings can change in Railway without a code edit. Devnet unless CLUSTER=mainnet.
 const cfg = () => ({
   cluster: env('CLUSTER') === 'mainnet' ? 'mainnet' : 'devnet',
@@ -29,7 +31,7 @@ const cfg = () => ({
   founderWallet: b58env('FOUNDER_WALLET'),
   tokenSymbol: env('TOKEN_SYMBOL').replace(/^\$/, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 10),
   maxBuy: env('CLUSTER') === 'mainnet' ? 10 : 5,
-  pump: null, // the site's own coin: every creator fee goes to the wallet that launches it
+  pump: pumpShare(),
 });
 // RPC addresses stay on the server. Without RPC_URL, a HELIUS_API_KEY is enough.
 const helius = (net) => (/^[\w-]{20,}$/.test(env('HELIUS_API_KEY')) ? 'https://' + net + '.helius-rpc.com/?api-key=' + env('HELIUS_API_KEY') : '');
@@ -119,7 +121,7 @@ function guardAdmin(req, res) {
 
 // ---- the launch book: listed coins and open launch sessions, one file per network ----
 // Coins launched by members go in their own book, apart from the ones launched from /admin.
-const bookFile = (c, pub) => path.join(DATA_DIR, 'graveyard-launches-' + c.cluster + '.json');
+const bookFile = (c, pub) => path.join(DATA_DIR, (pub ? 'graveyard-public-' : 'graveyard-launches-') + c.cluster + '.json');
 function loadBook(c, pub) {
   let d; try { d = JSON.parse(fs.readFileSync(bookFile(c, pub), 'utf8')); } catch (e) { d = {}; }
   d.launched = d.launched || {}; d.holds = d.holds || {};

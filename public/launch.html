@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Light your own candle</title><!--HEAD--><meta name="theme-color" content="#0e4650"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
+<body><header class="top"><a class="mark" href="/">Rug Undertaker</a><nav><a href="/plot">Your plot</a><button type="button" id="wbtn" class="ghost" hidden>Connect wallet</button></nav></header>
+<main><section class="desk"><div class="wrap"><article class="cert office">
+<h1>Light your own candle</h1><p class="lede">Launch a coin on pump.fun and see if it makes it to morning. If it dies, the undertaker buries it here with everyone else.</p>
+<p class="net" id="net" hidden></p><p class="bad" id="msg" role="alert"></p>
+<form id="form" autocomplete="off" hidden><fieldset id="tools">  <div class="two"><label class="photo"><span id="photo">Choose a picture</span><input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label><div><label>Name<input id="nm" maxlength="32"></label><label>Ticker<input id="tk" maxlength="10" autocapitalize="characters"></label></div></div>
+  <label>Description<textarea id="ds" maxlength="500" rows="3"></textarea></label>
+  <div class="two"><label>X / Twitter<input id="tw" maxlength="120" placeholder="@yourcoin"></label><label>Website<input id="ws" maxlength="120"></label></div>
+  <label>First buy, in SOL<input id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
+  <div class="acts"><button type="button" class="main" id="rev">Review</button><button type="button" id="air" hidden>Get 1 devnet SOL</button></div>
+  <div id="review" hidden><p><strong id="rvtext"></strong></p><p id="rvnote"></p><div class="acts"><button type="button" class="main" id="go">Launch it</button><button type="button" id="edit">Change something</button></div></div></fieldset></form>
+<div class="steps" id="log" role="log"></div><div id="results"></div>
+<div id="fine" hidden><h3>Before you launch</h3><ul><li id="cut"></li><li>It launches from your own wallet, and you&rsquo;re its creator. We never see your keys.</li><li>A launch can&rsquo;t be undone, and most coins go to zero. Don&rsquo;t promise anybody a profit.</li><li>Your coin&rsquo;s name and how it&rsquo;s doing show publicly on this site, dead or alive.</li></ul></div>
+</article></div></section>
+<section class="burn" id="lit"><div class="wrap"><div class="bar"><div><h2>Launched here</h2><p id="tally"></p></div></div><div class="shelf" id="shelf"></div></div></section></main>
+<footer><p>Verdicts come from public trading numbers and can be wrong. Nothing here is advice to buy or sell.</p></footer>
+<script type="module" src="/launchpage.js"></script></body></html>

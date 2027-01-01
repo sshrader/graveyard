@@ -1,0 +1,8 @@
+// One coin launched here, as a candle while it lives and a headstone once it's dead.
+import { esc, stone, candle, look } from './art.js'; import { money, span } from './words.js';
+export const litLine = (h) => (h.all ? `${h.all} ${h.all === 1 ? 'coin' : 'coins'} launched here${h.out ? `, ${h.out} in the ground` : ''}.` : 'Nobody has launched here yet.') + (h.cluster === 'devnet' ? ' Launching is in practice mode, so these are test coins with no value.' : '');
+export function litCard(c, now, cluster, href) {
+  const dev = cluster === 'devnet', dead = c.state === 'dead', u = dev ? `https://explorer.solana.com/address/${c.mint}?cluster=devnet` : href('/c/' + c.mint), age = dead ? 'Lived ' + span((c.died || now) - c.born) : span(now - c.born) + ' old', worth = c.mc != null ? money(c.mc) : c.mcSol != null ? c.mcSol.toFixed(1) + ' SOL' : '';
+  const art = dead ? `<svg viewBox="-4 -2 140 162" aria-hidden="true">${stone({ mint: c.mint, s: c.s, line: span((c.died || now) - c.born) + ' old', fresh: true })}</svg>` : `<svg viewBox="0 0 70 142" aria-hidden="true">${candle({ ...look({ mint: c.mint, state: ['weak', 'fake'].includes(c.state) ? c.state : 'burning', liq: c.liq || 4000, t1: c.t1 || 30 }), ...(c.progress != null ? { wax: 0.2 + c.progress / 125, heat: 0.45 } : {}) })}</svg>`;
+  return `<div class="coin"><a href="${u}" ${dev ? 'target="_blank" rel="noopener"' : 'data-go'}>${art}<b>$${esc(c.s)}</b><small>${esc(c.name)}</small><small>${[worth && !dead ? worth : '', age].filter(Boolean).join(', ')}</small><small class="tag">${esc(c.head)}${dead && c.peak ? `, peaked at ${money(c.peak)}` : ''}</small></a></div>`;
+}

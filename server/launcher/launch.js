@@ -16,8 +16,8 @@ module.exports = function makeLaunch(pad) {
 // Step 1: the admin's wallet signs a free message and gets a launch session for one coin.
 const challenges = new Map();
 const challengeMessage = (wallet, nonce, expires) => 'RUG UNDERTAKER\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
-// Public launches (/launch): on unless PUBLIC_LAUNCH=off. No admin token, but sign-ins and uploads are rate limited per address.
-const publicOn = () => false; // only the admin launches here
+// Visitors' launches (/launch): on unless PUBLIC_LAUNCH=off. No admin token, but sign-ins and uploads are rate limited per address.
+const publicOn = () => env('PUBLIC_LAUNCH').toLowerCase() !== 'off';
 function guardPublic(req, res, what, max) {
   if (!publicOn()) { send(res, 503, { error: 'Launching is switched off right now.' }); return false; }
   if (!pad.member(req)) { send(res, 401, { error: 'Pick a username first. Launches are tied to an account.' }); return false; }
@@ -130,7 +130,7 @@ async function createMetadata(req, res, pub) {
   if (a.pub) {
     if (BAD_NAME.test(name + ' ' + symbol + ' ' + description)) return send(res, 400, { error: 'Please choose different words for the name, ticker or description.' });
     // Visitors cannot launch look-alikes of this site's own coin.
-    const own = [a.c.tokenSymbol, 'ALPHAPAD', 'ALPHA', 'PAD'].filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const own = [a.c.tokenSymbol, ...Object.values(loadBook(a.c).launched).flatMap((l) => [l.symbol, l.name]), 'RUGUNDERTAKER', 'UNDERTAKER'].filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
     const flat = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (own.some((o) => flat(symbol) === o || flat(name) === o || (o.length > 7 && flat(name).includes(o)))) return send(res, 400, { error: 'That name or ticker belongs to this site\'s own coin. Choose your own.' });
   }
@@ -228,7 +228,7 @@ async function launched(req, res, pub) {
   let shareBps = 0;
   if (vr.venue === 'launchlab') {
     if (!vr.keys.includes(platformFor(a.c))) return send(res, 422, { error: 'That coin was not launched on the configured platform.' });
-  } else if (a.c.pump && a.c.pump.wallet !== vr.wallet) {
+  } else if (a.pub && a.c.pump && a.c.pump.wallet !== vr.wallet) {
     const splitSig = text(b.splitSignature, 120);
     const ok = hasShare(vr, a.c.pump) || (SIG_RE.test(splitSig) && await verifySplit(a.c, splitSig, mint, vr.wallet, a.c.pump));
     if (!ok) return send(res, 422, { error: 'That launch did not include the platform creator fee share.' });
@@ -286,7 +286,7 @@ const RPC_METHODS = new Set(['getLatestBlockhash', 'getBlockHeight', 'getAccount
 async function rpcProxy(req, res, cluster) {
   if (!adminOk(req)) {
     if (!publicOn()) { if (!guardAdmin(req, res)) return; }
-    else if (limited('rpc:' + clientIp(req), 3000)) return send(res, 429, { error: 'Too many requests. Try again later.' });
+    else if (limited('rpc:' + clientIp(req), 1500)) return send(res, 429, { error: 'Too many requests. Try again later.' });
   }
   const c = cfg(), target = c.cluster !== cluster ? '' : cluster === 'devnet' ? rpcUrl(c) : /^https?:\/\//.test(c.rpc) ? c.rpc : '';
   if (!target) return send(res, 404, { error: 'No private RPC is set up here for ' + cluster + '.' });

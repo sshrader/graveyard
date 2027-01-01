@@ -67,6 +67,10 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     save(); if (bad && !n) throw bad; return n;
   }
 
+  // Coins launched on this site are watched elsewhere (launched.js) and brought here when they die, or when they come back.
+  function bring(g) { if (S.graves.some((x) => x.mint === g.mint && !x.rose)) return; S.graves.unshift({ drop: 0, rose: 0, here: 1, ...g, died: now(), words: obituary(g, g) }); S.tally.buried++; dirty = true; save(); }
+  function wake(mint) { const g = S.graves.find((x) => x.mint === mint && !x.rose); if (g) { g.rose = now(); S.tally.rose++; dirty = true; save(); } }
+
   async function report(a) {
     const had = reports.get(a); if (had && now() - had.at < 45000) return had; if (busy.has(a)) return busy.get(a);
     const job = (async () => {
@@ -89,5 +93,5 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     const why = {}; for (const g of day) why[g.cause] = (why[g.cause] || 0) + 1;
     return { now: now(), candles: Object.values(S.coins).filter((c) => !c.dead).sort((a, b) => (b.v1 || 0) - (a.v1 || 0)).map((c) => ({ mint: c.mint, s: c.s, name: c.name, mc: c.mc, liq: c.liq, v1: c.v1, v24: c.v24, t1: c.t1, t24: c.t24, w24: c.w24, c1: c.c1, born: c.born, peak: c.peak, state: c.state, split: split[c.mint] || [0, 0] })), graves: S.graves.filter((g) => !g.rose).slice(0, 60).map((g) => ({ ...g, head: CAUSES[g.cause] })), rose: S.graves.filter((g) => g.rose).slice(0, 12), day: { buried: day.length, found: day.filter((g) => g.found).length, why: Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => [CAUSES[k], n]) }, tally: S.tally, mine, me: S.people[who] || null, last: S.calls.filter((k) => k.who === who && k.done).slice(-5).reverse().map((k) => ({ s: k.s, mint: k.mint, pick: k.pick, end: k.end2 })) };
   }
-  return { discover, exhume, round, report, guess, view, save, state: () => S };
+  return { bring, wake, discover, exhume, round, report, guess, view, save, state: () => S };
 }

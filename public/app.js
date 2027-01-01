@@ -1,5 +1,5 @@
 import { esc, stone, candle, look, sky, lifeline } from './art.js';
-import { money, span } from './words.js';
+import { money, span } from './words.js'; import { litCard, litLine } from './litcard.js';
 // In the preview there is no server: a saved night sits in window.SNAP and links use #names.
 const SNAP = window.SNAP, $ = (s) => document.querySelector(s), main = $('#main');
 let W = null, filter = 'all', shown = 12, view = '', timer = 0;
@@ -15,7 +15,7 @@ const ago = (t) => span(W.now - t), svg = (b, w, h, x = '') => `<svg viewBox="0 
 let Y = null, shownAs = 'yard', flat = false, making = null, sayNow = '';
 function yard() {
   const g = W.graves.slice(0, 24), w = innerWidth, H = Math.round(Math.max(600, Math.min(780, innerHeight * 0.86))), most = Math.max(...g.map((x) => x.peak), 1);
-  return `<section class="yard" id="yard" style="height:${H}px"><div class="still">${flat ? svg(sky(w, H, 150), w, H, 'preserveAspectRatio="none"') : ''}</div><div class="say"><h1>Rug Undertaker</h1><p>New Solana coins burn here as candles. Most go out before morning, and the undertaker buries them while you watch.</p></div>
+  return `<section class="yard" id="yard" style="height:${H}px"><div class="still">${flat ? svg(sky(w, H, 150), w, H, 'preserveAspectRatio="none"') : ''}</div><div class="say"><h1>Rug Undertaker</h1><p>New Solana coins burn here as candles. Most go out before morning, and the undertaker buries them while you watch.</p><a class="light" href="/launch">Light your own candle</a></div>
   ${!flat ? '' : g.length ? `<div class="stones" tabindex="0" aria-label="Newest graves">${g.map((x, i) => { const k = 0.78 + 0.42 * Math.sqrt(x.peak / most); return `<a href="${href('/c/' + x.mint)}" data-go aria-label="${esc(x.s)}, ${esc(x.head)}, ${lived(x)}">${svg(stone({ mint: x.mint, s: x.s, line: x.born ? span(x.died - x.born) + ' old' : '', fresh: i < 3 }), 128, 160, `width="${Math.round(128 * k)}"`)}</a>`; }).join('')}</div>` : '<p class="none">No graves yet tonight. Give it an hour.</p>'}<p class="now" id="now">${esc(sayNow)}</p></section>`;
 }
 function raise(list) {
@@ -36,12 +36,13 @@ function home() {
   if (!$('#yard') || flat || document.body.className !== 'home') main.innerHTML = yard() + '<div id="rest"></div>'; raise();
   $('#rest').innerHTML = ownPanel() + `<section class="burn" id="burning"><div class="wrap"><div class="bar"><div><h2>Still burning</h2><p>A tall candle has more money left to sell into. A big flame has more trades this hour. Guess which will still be lit in 6 hours. It's free, and only your pride is at stake.</p></div><div class="pick">${FILTERS.map(([k, t]) => `<button data-f="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>
   ${SNAP ? '<p class="score">Preview with made-up coins. The real site fills itself with live ones.</p>' : ''}${me && me.right + me.wrong ? `<p class="score">You've called ${me.right} of ${me.right + me.wrong} right. Current streak ${me.run}, best ${me.best}.${W.last.length ? ' Last: $' + esc(W.last[0].s) + (W.last[0].end === 'void' ? ' could not be settled.' : ` ${W.last[0].end === 'lit' ? 'stayed lit' : 'went out'}, you said ${W.last[0].pick}.`) : ''}</p>` : ''}
-  <div class="shelf" id="shelf"></div><button class="more" id="more">Show more candles</button></div></section>
+  <div class="shelf" id="shelf"></div><button class="more" id="more">Show more candles</button></div></section>${litHere()}
   <section class="paper" id="graves"><div class="wrap"><h2>Buried in the last 24 hours</h2><div class="obits"><div><span class="big">${d.buried}</span><p>${d.found ? `coins died. ${d.buried - d.found} went out while we watched, and ${d.found} ${d.found === 1 ? 'was' : 'were'} found already dead, so when ${d.found === 1 ? 'it' : 'they'} died is an estimate.` : 'candles went out while we watched'}</p><ul class="why">${d.why.map(([t, n]) => `<li>${esc(t)} <span>${n}</span><i style="width:${(n / top) * 100}%"></i></li>`).join('')}</ul></div>
   <div class="ob">${W.graves.slice(0, 16).map((g) => `<a href="${href('/c/' + g.mint)}" data-go><b>$${esc(g.s)}</b><p>${g.found ? lived(g).replace('Lived', 'Lived about') : lived(g)}. Peaked at ${money(g.peak)}. <em>${esc(g.head)}.</em> ${esc(g.words)}</p></a>`).join('') || '<p>Nobody yet.</p>'}</div></div>
   <div class="wrong"><h2>Buried alive</h2><p>The Undertaker gets it wrong sometimes. ${W.tally.rose} of ${W.tally.buried} coins buried here got back up, and they stay on the record.${W.rose.length ? ' Latest: ' + W.rose.slice(0, 5).map((g) => `<a href="${href('/c/' + g.mint)}" data-go>$${esc(g.s)}</a>`).join(', ') + '.' : ''}</p></div></div></section>`;
   shelf(); if (keep && $('.stones')) $('.stones').scrollLeft = keep; document.body.className = 'home';
 }
+function litHere() { const h = W.here; if (!h || (!h.open && !h.all)) return ''; return `<section class="burn lit"><div class="wrap"><div class="bar"><div><h2>Launched here</h2><p>${esc(litLine(h))}</p></div>${h.open ? '<a class="light" href="/launch">Launch a coin</a>' : ''}</div><div class="shelf">${h.coins.slice(0, 12).map((c) => litCard(c, W.now, h.cluster, href)).join('')}</div></div></section>`; }
 function ownPanel() {
   const o = W.own; if (!o) return ''; const dev = o.cluster !== 'mainnet', f = [['Market cap', o.mc != null ? money(o.mc) : o.mcSol != null ? o.mcSol.toFixed(1) + ' SOL' : 'reading…'], ['Holders', o.holders != null ? o.holders.toLocaleString('en-US') + (o.holdersMore ? '+' : '') : 'unknown'], ['Top 10 hold', o.top10 != null ? o.top10.toFixed(1) + '%' : 'unknown'], o.v24 != null ? ['Traded in a day', money(o.v24)] : ['Raised', o.raised != null ? o.raised.toFixed(2) + ' SOL' : 'reading…']];
   const url = dev ? `https://explorer.solana.com/address/${o.mint}?cluster=devnet` : o.venue === 'launchlab' ? 'https://raydium.io/launchpad/token/?mint=' + o.mint : 'https://pump.fun/coin/' + o.mint;
@@ -90,6 +91,7 @@ async function rules() {
   <h3>Guttering</h3><p>Down ${L.weakDrop}% from its high, down ${-L.weakHour}% in an hour, or under ${money(L.weakLiq)} left to sell into.</p>
   <h3>Buried alive</h3><p>For 6 hours after a burial we keep checking. If the coin is trading properly again at three times its price at burial, or was buried for silence and people are trading it again, it gets up, and the mistake stays on the record.</p>
   <h3>Guesses</h3><p>Lit or out, 6 hours from when you tap. There's no money in it and no prize. Your score is kept with this browser.</p>
+  <h3>Coins launched here</h3><p>Anyone can launch a coin from their own wallet. It's judged by the same rules, for better or worse, and one that nobody has traded 2 hours after launch counts as dead. Practice coins on devnet have no price, so they can't die.</p>
   <h3>Which coins get a candle</h3><p>Busy Solana coins less than a day old with at least $3K in the pool. Thousands more launch each day that we never see.</p><div class="acts"><a class="main" href="${href('/')}" data-go>Back to the yard</a></div></article></div></section>`;
 }
 async function load(path) { const old = W; W = await api('/api/ward'); if (SNAP) W = { ...W, now: SNAP.ward.now }; if (old && !SNAP) for (const g of W.graves) if (old.candles.some((c) => c.mint === g.mint)) { toast(`$${g.s} just went out. ${g.head}.`); break; } return path; }
@@ -109,6 +111,7 @@ async function route() {
 const go = (u) => { if (SNAP) { if (location.hash === u) route(); else location.hash = u; } else { history.pushState(0, '', u); route(); } };
 addEventListener('popstate', () => { if (!SNAP) route(); }); addEventListener('hashchange', () => { if (SNAP) route(); });
 addEventListener('click', async (e) => {
+  if (SNAP && e.target.closest('a[href="/launch"]')) { e.preventDefault(); toast('Launching works on the real site, not in this preview.'); return; }
   const a = e.target.closest('a[data-go]'); if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); let u = a.getAttribute('href'); if (SNAP && u[0] === '/') u = href(u); go(u); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.f) { filter = b.dataset.f; shown = 12; shelf(); } else if (b.id === 'more') { shown += 12; shelf(); }
