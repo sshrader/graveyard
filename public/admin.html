@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>The keeper's office</title><meta name="theme-color" content="#0e4650"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
+<body><header class="top"><a class="mark" href="/">Graveyard Shift</a><nav><button type="button" id="wbtn" class="ghost" hidden>Connect wallet</button></nav></header>
+<main><section class="desk"><div class="wrap"><article class="cert office">
+<h1>The keeper's office</h1>
+<form id="in" autocomplete="off"><label>Admin token<input type="password" id="tok" autocomplete="current-password"></label><div class="acts"><button class="main">Open</button></div></form><p class="bad" id="msg" role="alert"></p>
+<div id="office" hidden>
+  <p class="net" id="net"></p><div id="warn"></div>
+  <h3>Your coin</h3><div id="coins"></div>
+  <form id="form" autocomplete="off"><h3>Launch the graveyard's coin</h3><p>It launches from the wallet you connect. That wallet is its creator and gets all of the creator fees.</p>
+  <fieldset id="tools"><div class="pickv" role="group" aria-label="Where to launch"><button type="button" data-v="pump" aria-pressed="true">pump.fun</button><button type="button" data-v="launchlab" aria-pressed="false">Raydium LaunchLab</button></div>
+  <div class="two"><label class="photo"><span id="photo">Choose a picture</span><input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label><div><label>Name<input id="nm" maxlength="32"></label><label>Ticker<input id="tk" maxlength="10" autocapitalize="characters"></label></div></div>
+  <label>Description<textarea id="ds" maxlength="500" rows="3"></textarea></label>
+  <div class="two"><label>X / Twitter<input id="tw" maxlength="120" placeholder="@yourcoin"></label><label>Website<input id="ws" maxlength="120"></label></div>
+  <label>First buy, in SOL<input id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
+  <div class="acts"><button type="button" class="main" id="rev">Review</button><button type="button" id="air" hidden>Get 1 devnet SOL</button></div>
+  <div id="review" hidden><p><strong id="rvtext"></strong></p><p id="rvnote"></p><div class="acts"><button type="button" class="main" id="go">Launch it</button><button type="button" id="edit">Change something</button></div></div></fieldset></form>
+  <div class="steps" id="log" role="log"></div><div id="results"></div>
+  <h3>Creator fees</h3><p>What the connected wallet has earned from coins it created. Claiming sends it straight to that wallet.</p><div class="acts"><button type="button" id="fee">Check fees</button></div><div class="steps" id="feelog" role="log"></div><div id="fees"></div>
+  <details><summary>Add a coin that already launched</summary><p>Use this if a launch went through but didn't show up above.</p><form id="aform" autocomplete="off"><label>Coin address<input id="amint"></label><label>Launch transaction<input id="asig"></label><div class="two"><label>Name<input id="aname" maxlength="32"></label><label>Ticker<input id="asym" maxlength="10"></label></div><div class="acts"><button>Add it</button></div></form></details>
+</div></article></div></section></main><script type="module" src="/admin.js"></script></body></html>

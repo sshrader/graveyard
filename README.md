@@ -19,14 +19,27 @@ Every rule is in `server/verdict.js`, and the Rules page prints them from there.
 
 ## Railway
 
-1. New service from this repo. No build command needed.
-2. Add a volume mounted at `/data`, or graves and guesses are lost on each deploy.
+1. New service from this repo. `railway.json` holds the build and start commands.
+2. Add a volume mounted at `/data`, or graves, guesses, alerts and the launched coin are lost on each deploy.
 3. Make a domain. Run one copy only, because the record is a file.
 
 | Variable | Needed | What for |
 |---|---|---|
-| `PUBLIC_URL` | once you have a domain | Links and share pictures, like `https://example.com` |
-| `TOKEN_CA`, `TOKEN_SYMBOL` | later | The site's own coin, linked at the bottom of each page |
-| `DEMO=1` | no | Shows made-up coins instead of live ones |
+| `PUBLIC_URL` | yes | Links, share pictures and the coin's details, like `https://example.com` |
+| `ADMIN_TOKEN` | for `/admin` | Opens the office. Use a long random one |
+| `CLUSTER` | no | `mainnet` launches with real SOL. Anything else is devnet |
+| `RPC_URL` | yes, in practice | Mainnet Solana address. Reads wallets for Your Plot, and launches on mainnet |
+| `DEVNET_RPC_URL` | no | The same for devnet launches |
+| `HELIUS_API_KEY` | no | Used for both when the two above are missing |
+| `PINATA_JWT` | before mainnet | Keeps the coin's picture and details on IPFS |
+| `PLATFORM_ID` | no | Only for Raydium LaunchLab launches. It must belong to the same network as `CLUSTER` |
+| `TOKEN_CA`, `TOKEN_SYMBOL` | no | Shows a coin launched elsewhere instead of the one from `/admin` |
+| `DEMO=1` | no | Made-up coins instead of live ones |
 
-No keys or wallets are used. Prices come from GeckoTerminal's free service, with DexScreener as the spare. `/api/health` shows whether they are answering.
+## The office, your plot and alerts
+
+- **`/admin`** launches the site's own coin on pump.fun or Raydium LaunchLab. The launch is built in the browser, checked against the form (`src/launch/guard*.js`), dry-run, then approved in the admin's own wallet. The server reads it back from the chain before showing it. It never holds a key.
+- **`/plot`** reads a public wallet address and judges what it holds. Read only.
+- **Alerts** are browser notifications. Watched coins are read once a minute. The keys are made on first start and kept in `/data/alerts.json`.
+
+Prices come from GeckoTerminal's free service, with DexScreener as the spare. `/api/health` shows whether they are answering.

@@ -8,16 +8,25 @@
     "start": "node server/index.js",
     "demo": "DEMO=1 node server/index.js",
     "three": "esbuild tools/three-entry.js --bundle --minify --format=esm --outfile=public/three.js --legal-comments=inline",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build": "node build.mjs",
+    "test:guard": "esbuild test/guard.mjs --bundle --platform=node --outfile=dist/guard.cjs --log-level=warning && node dist/guard.cjs"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@resvg/resvg-js": "^2.6.2"
+    "@pump-fun/pump-sdk": "^4.3.2",
+    "@raydium-io/raydium-sdk-v2": "^0.2.87-alpha",
+    "@resvg/resvg-js": "^2.6.2",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "bn.js": "^5.2.5",
+    "buffer": "^6.0.3",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
+    "esbuild": "^0.25.12",
     "three": "^0.170.0"
   }
 }

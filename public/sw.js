@@ -1,0 +1,4 @@
+// Shows alerts, and opens the coin when one is tapped.
+self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', (e) => { let d = {}; try { d = e.data.json(); } catch (x) { /* still say something */ } e.waitUntil(self.registration.showNotification(d.title || 'Graveyard Shift', { body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag, renotify: !!d.tag, data: { url: d.url || '/' } })); });
+self.addEventListener('notificationclick', (e) => { e.notification.close(); const u = new URL(e.notification.data.url, self.location.origin); if (u.origin !== self.location.origin) return; e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l[0] ? l[0].navigate(u.href).then((c) => c && c.focus()) : self.clients.openWindow(u.href)))); });

@@ -53,7 +53,7 @@ export function makeYard({ onOpen, onSay, still }) {
 
   // plots: nine along the front, newest first from the middle out, then two rows behind
   const plots = []; for (let i = 0; i < FRONT; i++) plots.push({ x: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * GAP, z: 0, front: true }); for (const z of [-3.3, -6.3]) for (let i = 0; i < 8; i++) plots.push({ x: (i - 3.5) * 2.7 + (z < -4 ? 0.7 : -0.5), z });
-  let most = 1, queue = [], known = new Set(), now = null, dt = 0, t = 0, first = true;
+  let word = 'The latest to go', loose = [], most = 1, queue = [], known = new Set(), now = null, dt = 0, t = 0, first = true;
   function plant(p, g, fresh) { clearPlot(p); p.g = g; p.o = headstone(g, most); p.o.position.set(p.x, 0, p.z); scene.add(p.o); if (fresh) { p.m = mound(); p.m.position.x = p.x; p.m.position.z += p.z; scene.add(p.m); } }
   function clearPlot(p) { if (p.o) { scene.remove(p.o); p.o.userData.words.dispose(); } if (p.m) scene.remove(p.m); p.o = p.m = p.g = null; }
   function setGraves(l) {
@@ -80,7 +80,7 @@ export function makeYard({ onOpen, onSay, still }) {
   function* ride(x, z, speed, way = 0, stop) { const a = mark(P.x, P.z), b = mark(x, z), up = mod(b - a), down = mod(a - b), w = way || (up <= down ? 1 : -1), far = w > 0 ? up : down, l = corner.map((c, i) => [w > 0 ? mod(c - a) : mod(a - c), lap[i]]).filter((c) => c[0] > 0.3 && c[0] < far).sort((p, q) => p[0] - q[0]); for (const p of [...l.map((c) => c[1]), [x, z]]) { const g = walk(p[0], p[1], speed); while (!g.next().done) { if (stop && stop()) return; yield; } } }
   const shed = [CHURCH.x + 2.4, ROAD.back];
   function* bury(g, here) {
-    now = g; const p = spot(); onSay(`${g.past ? 'The latest to go' : 'Just went out'}: $${g.s}. ${g.head}.`);
+    now = g; const p = spot(); onSay(`${g.past ? word : 'Just went out'}: $${g.s}. ${g.head}.`);
     if (here) { P.x = p.x > 0 ? -9 : 9; P.z = LANE; } else { yield* ride(shed[0], shed[1], 3.1); yield* faceTo(CHURCH.x, CHURCH.z); yield* wait(0.5); }
     if (p.o) clearPlot(p);
     const map = picture(128, 128, (c) => { c.fillStyle = '#edc263'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#6a4717'; c.textAlign = 'center'; const n = '$' + g.s; let z = 40; do { c.font = `700 ${z}px "Alegreya SC",serif`; z -= 2; } while (c.measureText(n).width > 108 && z > 10); c.fillText(n, 64, 74); }); if (face.material.map) face.material.map.dispose(); face.material.map = back.material.map = map; face.material.needsUpdate = true;
@@ -92,15 +92,17 @@ export function makeYard({ onOpen, onSay, still }) {
     yield* wait(4.2, (k) => { shovel(k, 5, true); pit.scale.setScalar(Math.max(0.01, ease(Math.min(1, k * 1.15)))); heap.scale.set(0.4 + k * 0.8, 0.1 + k * 0.62, 0.4 + k * 0.5); });
     yield* wait(0.5); // tip it in
     scene.attach(coin); const from = coin.position.clone(), r0 = coin.rotation.clone(); yield* wait(1.15, (k) => { const e = Math.min(1, k * 1.3); coin.position.set(from.x + (p.x - from.x) * e, from.y + Math.sin(e * Math.PI) * 1.25 - e * from.y * 0.5 - Math.max(0, k - 0.72) * 6.2, from.z + (HOLE - from.z) * e); coin.rotation.set(r0.x + e * 7.4, r0.y, r0.z + e * 1.5); K.barrow.rotation.x = -Math.sin(k * Math.PI) * 0.16; gait(0); K.head.rotation.x = 0.25; }); coin.visible = false; throwDirt(p.x, 0.1, HOLE, 0.1, 6);
-    beat = 0; const m = mound(); m.position.x = p.x; m.scale.y = 0.01; scene.add(m); yield* wait(3, (k) => { shovel(k, 4, false); heap.scale.y = 0.72 * (1 - k) + 0.01; pit.scale.setScalar(Math.max(0.01, 1 - k * 1.2)); m.scale.set(0.9, 0.3 * ease(k) + 0.01, 0.95); }); pit.visible = heap.visible = false;
-    const o = headstone(g, most); o.position.set(p.x, -2.3, p.z); scene.add(o); p.g = g; p.o = o; p.m = m; yield* wait(1.3, (k) => { o.position.y = -2.3 * (1 - ease(k)); o.position.x = p.x + Math.sin(k * 60) * 0.018 * (1 - k); gait(0); K.dig.visible = false; }); throwDirt(p.x, 0.1, 0.2, 0.2, 5);
+    beat = 0; const m = mound(); m.position.x = p.x; m.scale.y = 0.01; scene.add(m); loose = [m]; yield* wait(3, (k) => { shovel(k, 4, false); heap.scale.y = 0.72 * (1 - k) + 0.01; pit.scale.setScalar(Math.max(0.01, 1 - k * 1.2)); m.scale.set(0.9, 0.3 * ease(k) + 0.01, 0.95); }); pit.visible = heap.visible = false;
+    const o = headstone(g, most); o.position.set(p.x, -2.3, p.z); scene.add(o); p.g = g; p.o = o; p.m = m; loose = []; yield* wait(1.3, (k) => { o.position.y = -2.3 * (1 - ease(k)); o.position.x = p.x + Math.sin(k * 60) * 0.018 * (1 - k); gait(0); K.dig.visible = false; }); throwDirt(p.x, 0.1, 0.2, 0.2, 5);
     // hat off
     K.mode = 'bow'; yield* wait(2.6, (k) => { const h = ease(clamp(Math.min(k, 1 - k) * 4, 0, 1)); pose(K.torso, 0.2); K.head.rotation.x = 0.1 + h * 0.4; K.hat.position.set(0.12 * h, 0.15 - 0.66 * h, 0.44 * h); K.hat.rotation.x = 0.06 + h * 1.1; for (const [A, s] of [[K.A, -1], [K.B, 1]]) { A.up.rotation.x = -0.35 - 0.65 * h; A.fore.rotation.x = -0.5 - 0.9 * h; A.up.rotation.z = s * -0.25 * h; } }); K.A.up.rotation.z = K.B.up.rotation.z = 0; K.head.rotation.x = 0; onSay('');
     yield* walk(p.x - dir * 1.0, LANE + 0.75, 1.6); yield* walk(p.x - dir * 2.5, LANE, 1.6); yield* faceTo(p.x, LANE); carry('push'); now = null; yield* ride(shed[0], shed[1], 2.1, 0, () => queue.length && queue[0].past); K.barrow.visible = false; carry('walk'); now = null;
   }
   function* live() { carry('walk'); let i = 0; yield* wait(0.3); const beat = [[-8, LANE], [5, LANE], [ROAD.x, -3], [CHURCH.x - 3, ROAD.back], [-ROAD.x, -5]]; for (;;) { if (queue.length) { const g = queue.shift(); yield* bury(g, g.past); continue; } const [x, z] = beat[i++ % beat.length]; yield* ride(x, z, 1.35, 0, () => queue.length); if (queue.length) continue; yield* faceTo(P.x * 0.5, -4); yield* wait(2.2, (k) => { gait(0); pose(K.A.up, -1.15); pose(K.A.fore, -0.5); K.head.rotation.y = Math.sin(k * 6) * 0.4; }); K.head.rotation.y = 0; } }
   function poseStill() { carry('walk'); dt = 1; K.root.position.set(-1.35, 0, LANE); turn(0.5, 99); camZ = 0.5; gait(0); }
-  const mind = live();
+  let mind = live();
+  // Somebody's own plot: the same yard, with only their graves in it. Calling it again with the site's list puts everything back.
+  function show(l, past = 'The latest to go') { for (const p of plots) clearPlot(p); word = past; known = new Set(); first = true; queue = []; now = null; onSay(''); pit.visible = heap.visible = K.barrow.visible = coin.visible = false; if (coin.parent) coin.parent.remove(coin); for (const m of loose) scene.remove(m); loose = []; K.hat.position.set(0, 0.15, 0); K.hat.rotation.x = 0.06; K.head.rotation.x = 0; K.A.up.rotation.z = K.B.up.rotation.z = 0; carry('walk'); mind = live(); setGraves(l); if (still && host) draw(); }
 
   // ---- camera and frame ----
   // Looking down over the cemetery from the front right, as if from a hill. It drifts after him; dragging looks elsewhere.
@@ -124,5 +126,5 @@ export function makeYard({ onOpen, onSay, still }) {
   let down = null; cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, c: camX, moved: false }; }); cv.addEventListener('pointermove', (e) => { if (!down) { if (e.pointerType === 'mouse') cv.style.cursor = pick(e) ? 'pointer' : 'grab'; return; } const d = e.clientX - down.x; if (Math.abs(d) > 7) { down.moved = true; if (!cv.hasPointerCapture(e.pointerId)) cv.setPointerCapture(e.pointerId); } if (down.moved) { drag = down.c - ((d / W) * half * 2) / cy; dragAt = t; if (still) { camX = clamp(drag, -17, 17); draw(); } } });
   cv.addEventListener('pointerup', (e) => { const d = down; down = null; if (d && !d.moved && Math.abs(e.clientY - d.y) < 8) { const g = pick(e); if (g) onOpen(g.mint); } }); cv.addEventListener('pointercancel', () => { down = null; });
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); host && host.classList.add('flat'); });
-  return { mount(el) { host = el; el.prepend(cv); size(); el.classList.add('on'); wake(); }, setGraves(l) { setGraves(l); if (still && host) draw(); }, step(s) { for (let i = 0; i < s * 30; i++) { dt = 1 / 30; t += dt; mind.next(); follow(); } draw(); }, where: () => ({ tris: gl.info.render.triangles, calls: gl.info.render.calls, x: P.x, z: P.z, mode: K.mode, now: now && now.s, queue: queue.length, stones: plots.filter((p) => p.o).length }) };
+  return { show, mount(el) { host = el; el.prepend(cv); size(); el.classList.add('on'); wake(); }, setGraves(l) { setGraves(l); if (still && host) draw(); }, step(s) { for (let i = 0; i < s * 30; i++) { dt = 1 / 30; t += dt; mind.next(); follow(); } draw(); }, where: () => ({ tris: gl.info.render.triangles, calls: gl.info.render.calls, x: P.x, z: P.z, mode: K.mode, now: now && now.s, queue: queue.length, stones: plots.filter((p) => p.o).length }) };
 }
