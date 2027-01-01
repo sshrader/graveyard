@@ -119,7 +119,7 @@ function guardAdmin(req, res) {
 
 // ---- the launch book: listed coins and open launch sessions, one file per network ----
 // Coins launched by members go in their own book, apart from the ones launched from /admin.
-const bookFile = (c, pub) => path.join(DATA_DIR, (pub ? 'public-' : 'launches-') + c.cluster + '.json');
+const bookFile = (c, pub) => path.join(DATA_DIR, 'graveyard-launches-' + c.cluster + '.json');
 function loadBook(c, pub) {
   let d; try { d = JSON.parse(fs.readFileSync(bookFile(c, pub), 'utf8')); } catch (e) { d = {}; }
   d.launched = d.launched || {}; d.holds = d.holds || {};

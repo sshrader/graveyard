@@ -12,6 +12,8 @@ export const LIMITS = {
   tradesEach: 60,       // trades per trader in a day
   volEach: 20000,       // dollars per trader in a day
   thinLiq: 0.3, thinMc: 1000000,    // liquidity under this percent of a market cap over this
+  giantMc: 50e6, giantThin: 1,    // a market cap this size with under this percent of it in the pool, enough on its own
+  turn: 60, bigTrade: 250,        // a day's trading at this many times its highest market cap, in trades averaging this many dollars, enough on its own
   churn: 250,           // a day's volume at this many times the liquidity
   weakDrop: 60, weakHour: -40, weakLiq: 5000,
 };
@@ -29,7 +31,10 @@ export function examine(c, now = Date.now()) {
   if (c.w24 != null && c.w24 > 0 && c.w24 < L.fewTraders && c.v24 > L.fewVol) signs.push({ k: 'few', strong: true, t: `${money(c.v24)} of trading from about ${count(c.w24)} wallets` });
   if (each != null && each >= L.tradesEach) signs.push({ k: 'each', t: `About ${count(each)} trades per wallet in a day` });
   if (volEach != null && volEach >= L.volEach) signs.push({ k: 'vol', t: `About ${money(volEach)} traded per wallet in a day` });
-  if (thin != null && mc >= L.thinMc && thin < L.thinLiq) signs.push({ k: 'thin', t: `A ${money(mc)} market cap with only ${money(liq)} to sell into` });
+  const avg = c.t24 > 0 ? c.v24 / c.t24 : null, turn = peak && c.v24 ? c.v24 / peak : null;
+  if (turn != null && avg != null && turn >= L.turn && avg >= L.bigTrade && c.v24 > L.fewVol) signs.push({ k: 'turn', strong: true, t: `Traded ${count(turn)} times its highest market cap in a day, at about ${money(avg)} a trade` });
+  if (thin != null && mc >= L.giantMc && thin < L.giantThin) signs.push({ k: 'thin', strong: true, t: `A ${money(mc)} market cap with only ${money(liq)} to sell into` });
+  else if (thin != null && mc >= L.thinMc && thin < L.thinLiq) signs.push({ k: 'thin', t: `A ${money(mc)} market cap with only ${money(liq)} to sell into` });
   if (churn != null && churn >= L.churn) signs.push({ k: 'churn', t: `The day's trading is ${count(churn)} times the money in the pool` });
   const fake = signs.some((s) => s.strong) || signs.length >= 2;
 
