@@ -22,15 +22,17 @@ export function fromDex(pairs, a) {
   return { mint: p.baseToken.address, pool: clean(p.pairAddress, 44), s: clean(p.baseToken.symbol, 12) || '?', name: clean(p.baseToken.name, 40), px: num(p.priceUsd), mc: num(p.marketCap) || num(p.fdv), liq: num((p.liquidity || {}).usd), v1: num(v.h1), v24: num(v.h24), t1: t('h1'), t24: t('h24'), w1: null, w24: null, c1: num(c.h1), c24: num(c.h24), born: num(p.pairCreatedAt), at: Date.now() };
 }
 
-export function makeData({ fetchFn = fetch, gap = 2500 } = {}) {
-  let chain = Promise.resolve(), rest = 0, waiting = 0;
+export function makeData({ fetchFn = fetch, gap = 1500 } = {}) {
+  let rest = 0, last = 0, going = []; const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const stat = { ok: 0, bad: 0, last: '' };
   async function get(url) { const r = await fetchFn(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); return r.json(); }
-  // One GeckoTerminal call at a time with a pause between. After "too many requests", everything waits a minute.
-  function gecko(path) {
-    if (waiting > 12) return Promise.reject(Object.assign(new Error('busy'), { status: 429 })); waiting++;
-    const job = chain.then(async () => { if (Date.now() < rest) throw Object.assign(new Error('resting'), { status: 429 }); try { const j = await get(GECKO() + path); stat.ok++; return j; } catch (e) { stat.bad++; stat.last = e.message; if (e.status === 429) rest = Date.now() + 60000; throw e; } });
-    chain = job.catch(() => {}).then(() => new Promise((r) => setTimeout(r, gap))); return job.finally(() => { waiting--; });
+  // The free service allows only so many calls a minute, and our address may be shared with other people's sites. So calls are
+  // rationed: looking for old deaths gets the least, keeping candles fresh gets more, and a person waiting for a report gets the most.
+  const RATION = { dig: 4, watch: 7, person: 10 };
+  async function gecko(path, who = 'watch') {
+    const until = Date.now() + (who === 'person' ? 7000 : who === 'dig' ? 600000 : 90000);
+    for (;;) { const t = Date.now(); going = going.filter((x) => t - x < 60000); if (t < rest && who !== 'dig') throw Object.assign(new Error('resting'), { status: 429 }); if (t >= rest && going.length < RATION[who] && t - last >= gap) break; if (t > until) throw Object.assign(new Error('busy'), { status: 429 }); await nap(who === 'dig' ? 1000 : 250); }
+    last = Date.now(); going.push(last); try { const j = await get(GECKO() + path); stat.ok++; return j; } catch (e) { stat.bad++; stat.last = e.message; if (e.status === 429) rest = Date.now() + 40000; throw e; }
   }
   const best = (l) => [...l.reduce((m, c) => { const o = m.get(c.mint); if (!o || (c.liq || 0) > (o.liq || 0)) m.set(c.mint, c); return m; }, new Map()).values()];
   return {
@@ -38,18 +40,18 @@ export function makeData({ fetchFn = fetch, gap = 2500 } = {}) {
     // Busy pools right now; the ward keeps the young ones.
     async discover() { const out = []; let err; for (const q of ['duration=1h&page=1', 'duration=1h&page=2', 'duration=6h&page=1']) try { out.push(...poolsOf(await gecko('/networks/solana/trending_pools?include=base_token&' + q))); } catch (e) { err = e; } if (!out.length && err) throw err; return best(out); },
     // Today's busiest graduated coins, living and dead. This is where coins that died before we looked are found.
-    async today(page) { return poolsOf(await gecko('/networks/solana/dexes/pumpswap/pools?include=base_token&sort=h24_tx_count_desc&page=' + page)); },
+    async today(page) { return poolsOf(await gecko('/networks/solana/dexes/pumpswap/pools?include=base_token&sort=h24_tx_count_desc&page=' + page, 'dig')); },
     async refresh(pools) { const out = []; for (let i = 0; i < pools.length; i += 30) out.push(...poolsOf(await gecko('/networks/solana/pools/multi/' + pools.slice(i, i + 30).join(',') + '?include=base_token'))); return out; },
     // One coin, by its own address or its pool's address.
     async find(a) {
-      let l = []; try { l = poolsOf(await gecko('/networks/solana/tokens/' + a + '/pools?include=base_token')).filter((c) => c.mint === a); if (!l.length) l = poolsOf(await gecko('/networks/solana/pools/' + a + '?include=base_token')); } catch (e) { if (e.status !== 404 && e.status !== 429 && e.status !== undefined && e.status < 500) throw e; }
+      let l = []; try { l = poolsOf(await gecko('/networks/solana/tokens/' + a + '/pools?include=base_token', 'person')).filter((c) => c.mint === a); if (!l.length) l = poolsOf(await gecko('/networks/solana/pools/' + a + '?include=base_token', 'person')); } catch (e) { if (e.status !== 404 && e.status !== 429 && e.status !== undefined && e.status < 500) throw e; }
       if (l.length) return best(l)[0];
       let c = fromDex(await get(DEX() + '/tokens/v1/solana/' + a), a); if (!c) { const r = await get(DEX() + '/latest/dex/pairs/solana/' + a).catch(() => null); c = r && fromDex(r.pairs, a); } return c || null;
     },
     // Its life as a line, as market caps. Candles give prices, so they are scaled by today's market cap over today's price.
-    async life(c) {
+    async life(c, who = 'person') {
       if (!c.pool || !c.px || !c.mc) return []; const age = c.born ? Date.now() - c.born : 0, [unit, agg] = age < 8 * 3600e3 ? ['minute', 5] : age < 48 * 3600e3 ? ['minute', 15] : age < 30 * 864e5 ? ['hour', 4] : ['day', 1];
-      const r = await gecko(`/networks/solana/pools/${c.pool}/ohlcv/${unit}?aggregate=${agg}&limit=200&currency=usd`), l = r && r.data && r.data.attributes && r.data.attributes.ohlcv_list; if (!Array.isArray(l)) return [];
+      const r = await gecko(`/networks/solana/pools/${c.pool}/ohlcv/${unit}?aggregate=${agg}&limit=200&currency=usd`, who), l = r && r.data && r.data.attributes && r.data.attributes.ohlcv_list; if (!Array.isArray(l)) return [];
       return l.filter((x) => Array.isArray(x) && x[0] && x[4] > 0).sort((x, y) => x[0] - y[0]).map((x) => [x[0] * 1000, Math.round((x[4] / c.px) * c.mc)]);
     },
   };
