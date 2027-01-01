@@ -3,7 +3,7 @@
 New Solana coins burn as candles. When one dies, its candle goes out and a headstone goes up with a cause of death.
 
 - **Candles:** busy coins less than a day old, read every minute or so. Tall wax means more money left to sell into; a big flame means more trades this hour. Coins with signs of faked trading show as electric candles.
-- **The keeper:** paces the 3D graveyard, and wheels in, buries and takes his hat off to each coin that dies while the page is open. `public/yard3d.js` is the scene; `public/three.js` is a trimmed copy of three.js made by `npm run three`. Phones that cannot do 3D get a flat drawing.
+- **The keeper:** paces the 3D graveyard, and wheels in, buries and takes his hat off to each coin that dies while the page is open. `public/yard3d.js` is the keeper and the burials, `public/world.js` the cemetery around him; `public/three.js` is a trimmed copy of three.js made by `npm run three`. Phones that cannot do 3D get a flat drawing.
 - **Graves:** a coin is buried after looking dead twice in a row. If it recovers within 6 hours it is marked "buried alive" and stays on the record.
 - **Examine:** paste any coin address for a report, with a share picture at `/card/<address>.png`.
 - **Guesses:** free, lit or out in 6 hours. No money involved.
