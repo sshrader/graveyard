@@ -11,10 +11,16 @@ async function api(path, body) {
 let tt; const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4200); };
 const ago = (t) => span(W.now - t), svg = (b, w, h, x = '') => `<svg viewBox="0 0 ${w} ${h}" ${x} aria-hidden="true">${b}</svg>`, lived = (g) => (g.born ? 'Lived ' + span(g.died - g.born) : 'Age unknown');
 
+// The flat drawing shows if 3D cannot run. Otherwise the 3D yard is made once and put back each time this page is drawn.
+let Y = null, flat = false, making = null, sayNow = '';
 function yard() {
-  const g = W.graves.slice(0, 24), w = innerWidth, H = Math.round(Math.max(560, Math.min(760, innerHeight * 0.82))), most = Math.max(...g.map((x) => x.peak), 1);
-  return `<section class="yard" style="height:${H}px">${svg(sky(w, H, 150), w, H, 'preserveAspectRatio="none"')}<div class="say"><h1>Graveyard Shift</h1><p>New Solana coins burn here as candles. Most go out before morning, and the Coroner writes down why.</p>${ask()}</div>
-  ${g.length ? `<div class="stones" tabindex="0" aria-label="Newest graves">${g.map((x, i) => { const k = 0.78 + 0.42 * Math.sqrt(x.peak / most); return `<a href="${href('/c/' + x.mint)}" data-go aria-label="${esc(x.s)}, ${esc(x.head)}, ${lived(x)}">${svg(stone({ mint: x.mint, s: x.s, line: x.born ? span(x.died - x.born) + ' old' : '', fresh: i < 3 }), 128, 160, `width="${Math.round(128 * k)}"`)}</a>`; }).join('')}</div>` : '<p class="none">No graves yet tonight. Give it an hour.</p>'}</section>`;
+  const g = W.graves.slice(0, 24), w = innerWidth, H = Math.round(Math.max(600, Math.min(780, innerHeight * 0.86))), most = Math.max(...g.map((x) => x.peak), 1);
+  return `<section class="yard" id="yard" style="height:${H}px"><div class="still">${flat ? svg(sky(w, H, 150), w, H, 'preserveAspectRatio="none"') : ''}</div><div class="say"><h1>Graveyard Shift</h1><p>New Solana coins burn here as candles. Most go out before morning, and the keeper buries them while you watch.</p>${ask()}</div>
+  ${!flat ? '' : g.length ? `<div class="stones" tabindex="0" aria-label="Newest graves">${g.map((x, i) => { const k = 0.78 + 0.42 * Math.sqrt(x.peak / most); return `<a href="${href('/c/' + x.mint)}" data-go aria-label="${esc(x.s)}, ${esc(x.head)}, ${lived(x)}">${svg(stone({ mint: x.mint, s: x.s, line: x.born ? span(x.died - x.born) + ' old' : '', fresh: i < 3 }), 128, 160, `width="${Math.round(128 * k)}"`)}</a>`; }).join('')}</div>` : '<p class="none">No graves yet tonight. Give it an hour.</p>'}<p class="now" id="now">${esc(sayNow)}</p></section>`;
+}
+function raise() {
+  if (flat) return; const put = () => { const e = $('#yard'); if (Y && e) { Y.setGraves(W.graves); if (!W.graves.length) $('#now').textContent = 'No graves yet tonight. Give it an hour.'; if (!e.querySelector('canvas')) Y.mount(e); } }; if (Y) return put();
+  making = making || (async () => { try { const m = await import('./yard3d.js'); await Promise.all([document.fonts.load('700 40px "Alegreya SC"'), document.fonts.load('700 30px "Alegreya Sans"')]).catch(() => {}); Y = m.makeYard({ still: matchMedia('(prefers-reduced-motion:reduce)').matches, onOpen: (x) => go(href('/c/' + x)), onSay: (x) => { sayNow = x; const e = $('#now'); if (e) e.textContent = x; } }); window.YARD = Y; } catch (e) { console.warn('3D is not available here:', e.message); flat = true; if ($('#yard')) home(); } })(); making.then(put);
 }
 const ask = () => `<form class="ask" id="ask"><input id="ca" aria-label="Coin address" placeholder="Paste a coin address" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Examine</button></form><p class="err" id="err" hidden></p>`;
 const FILTERS = [['all', 'Busiest'], ['new', 'Newest'], ['weak', 'Guttering'], ['fake', 'Fake flames']];
@@ -26,14 +32,16 @@ function coin(c) {
 }
 function shelf() { const l = list(), e = $('#shelf'); if (!e) return; e.innerHTML = l.slice(0, shown).map(coin).join('') || '<p>None right now.</p>'; $('#more').hidden = l.length <= shown; document.querySelectorAll('.pick button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === filter)); }
 function home() {
-  const d = W.day, top = Math.max(...d.why.map((x) => x[1]), 1), me = W.me, x = scrollX, keep = $('.stones') && $('.stones').scrollLeft, typed = $('#ca') && $('#ca').value;
-  main.innerHTML = yard() + `<section class="burn" id="burning"><div class="wrap"><div class="bar"><div><h2>Still burning</h2><p>A tall candle has more money left to sell into. A big flame has more trades this hour. Guess which will still be lit in 6 hours. It's free, and only your pride is at stake.</p></div><div class="pick">${FILTERS.map(([k, t]) => `<button data-f="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+  const d = W.day, top = Math.max(...d.why.map((x) => x[1]), 1), me = W.me, keep = $('.stones') && $('.stones').scrollLeft, typed = $('#ca') && $('#ca').value;
+  // After the first time, only the part below the graveyard is redrawn, so the keeper is never interrupted.
+  if (!$('#yard') || flat) main.innerHTML = yard() + '<div id="rest"></div>'; raise();
+  $('#rest').innerHTML = `<section class="burn" id="burning"><div class="wrap"><div class="bar"><div><h2>Still burning</h2><p>A tall candle has more money left to sell into. A big flame has more trades this hour. Guess which will still be lit in 6 hours. It's free, and only your pride is at stake.</p></div><div class="pick">${FILTERS.map(([k, t]) => `<button data-f="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>
   ${SNAP ? '<p class="score">Preview with made-up coins. The real site fills itself with live ones.</p>' : ''}${me && me.right + me.wrong ? `<p class="score">You've called ${me.right} of ${me.right + me.wrong} right. Current streak ${me.run}, best ${me.best}.${W.last.length ? ' Last: $' + esc(W.last[0].s) + (W.last[0].end === 'void' ? ' could not be settled.' : ` ${W.last[0].end === 'lit' ? 'stayed lit' : 'went out'}, you said ${W.last[0].pick}.`) : ''}</p>` : ''}
   <div class="shelf" id="shelf"></div><button class="more" id="more">Show more candles</button></div></section>
   <section class="paper" id="graves"><div class="wrap"><h2>Buried in the last 24 hours</h2><div class="obits"><div><span class="big">${d.buried}</span><p>candles went out while we watched</p><ul class="why">${d.why.map(([t, n]) => `<li>${esc(t)} <span>${n}</span><i style="width:${(n / top) * 100}%"></i></li>`).join('')}</ul></div>
   <div class="ob">${W.graves.slice(0, 16).map((g) => `<a href="${href('/c/' + g.mint)}" data-go><b>$${esc(g.s)}</b><p>${lived(g)}. Peaked at ${money(g.peak)}. <em>${esc(g.head)}.</em> ${esc(g.words)}</p></a>`).join('') || '<p>Nobody yet.</p>'}</div></div>
   <div class="wrong"><h2>Buried alive</h2><p>The Coroner gets it wrong sometimes. ${W.tally.rose} of ${W.tally.buried} coins buried here got back up, and they stay on the record.${W.rose.length ? ' Latest: ' + W.rose.slice(0, 5).map((g) => `<a href="${href('/c/' + g.mint)}" data-go>$${esc(g.s)}</a>`).join(', ') + '.' : ''}</p></div></div></section>`;
-  shelf(); if (keep) $('.stones').scrollLeft = keep; if (typed) $('#ca').value = typed; document.body.className = 'home';
+  shelf(); if (keep && $('.stones')) $('.stones').scrollLeft = keep; if (typed) $('#ca').value = typed; document.body.className = 'home';
 }
 const LEDE = { burning: 'Real wallets, real trading, and money in the pool. Still lit, for now.', weak: 'It has a pulse, but the wax is running down.', fake: 'The numbers look busier than the crowd behind them. Treat the chart with suspicion.', unknown: 'There are no usable numbers for this coin yet.' };
 function report(r) {
@@ -55,12 +63,15 @@ async function rules() {
   <h3>Which coins get a candle</h3><p>Busy Solana coins less than a day old with at least $3K in the pool. Thousands more launch each day that we never see.</p><div class="acts"><a class="main" href="${href('/')}" data-go>Back to the yard</a></div></article></div></section>`;
 }
 async function load(path) { const old = W; W = await api('/api/ward'); if (SNAP) W = { ...W, now: SNAP.ward.now }; if (old && !SNAP) for (const g of W.graves) if (old.candles.some((c) => c.mint === g.mint)) { toast(`$${g.s} just went out. ${g.head}.`); break; } const o = W.own; $('#own').innerHTML = o ? `Our own coin is <a href="${href('/c/' + o.mint)}" data-go>$${esc(o.s)}</a>, and it gets examined like any other.` : ''; return path; }
+// The preview has no live market, so after a while one guttering candle is made to go out.
+function lastGasp() { const c = W.candles.find((x) => x.s === 'MILDEW') || W.candles.find((x) => x.state === 'weak'), g = SNAP.last; if (!c || !g) return; SNAP.ward.candles = SNAP.ward.candles.filter((x) => x !== c); SNAP.ward.graves.unshift({ ...g, died: W.now }); SNAP.ward.day.buried++; SNAP.ward.day.why[0][1]++; SNAP.coins[c.mint] = g.report; W = { ...SNAP.ward }; toast(`$${c.s} just went out. ${g.head}.`); if (document.body.className === 'home') home(); }
 async function route() {
   const p = SNAP ? '/' + location.hash.slice(1).replace(/^c-/, 'c/').replace(/^home$/, '') : location.pathname, m = p.match(/^\/c\/(\w+)$/), at = SNAP ? p.slice(1) : location.hash.slice(1); clearInterval(timer); view = p;
   try {
     if (m) { main.innerHTML = '<p class="wait">The Coroner is having a look…</p>'; scrollTo(0, 0); const r = await api('/api/coin/' + m[1]); if (view === p) { report(r); document.title = '$' + r.s + ': ' + r.head; } if (!W) load().catch(() => {}); return; }
     document.title = 'Graveyard Shift'; if (p === '/rules') { await rules(); scrollTo(0, 0); return; }
     await load(); if (view !== p) return; home(); const e = /^(burning|graves)$/.test(at) && document.getElementById(at); if (e) e.scrollIntoView(); else scrollTo(0, 0);
+    if (SNAP && !SNAP.played) { SNAP.played = 1; setTimeout(lastGasp, 48000); }
     if (!SNAP) timer = setInterval(() => { if (document.hidden) return; load().then(() => { if (view !== p) return; if (document.activeElement && document.activeElement.id === 'ca') shelf(); else home(); }).catch(() => {}); }, 20000);
   } catch (e) { if (view !== p) return; document.body.className = ''; main.innerHTML = `<section class="desk"><div class="wrap"><article class="cert rules"><h1>No body found</h1><p class="lede">${esc(e.message)}</p>${ask()}<div class="acts"><a href="${href('/')}" data-go>Back to the yard</a></div></article></div></section>`; }
 }
@@ -74,5 +85,5 @@ addEventListener('click', async (e) => {
   else if (b.dataset.bet) { b.disabled = true; try { W = { ...W, ...(await api('/api/guess', { mint: b.dataset.m, pick: b.dataset.bet })) }; shelf(); } catch (x) { toast(x.message); b.disabled = false; } }
 });
 addEventListener('submit', (e) => { if (e.target.id !== 'ask') return; e.preventDefault(); const m = ($('#ca').value.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/) || [])[0]; if (!m) { const x = $('#err'); x.textContent = "That isn't a Solana address. It should be 32 to 44 letters and numbers."; x.hidden = false; return; } go(href('/c/' + m)); });
-let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (document.body.className === 'home' && W) home(); } });
+let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (flat && document.body.className === 'home' && W) home(); } });
 route();
