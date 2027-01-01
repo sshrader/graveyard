@@ -43,3 +43,7 @@ test('finds coins that died earlier today, and only those', async () => {
   const data = { today: async (p) => (p === 1 ? list : []), life: async (x) => (x.s === 'D' ? [[T - 5 * H, 4000], [T - 4 * H, 9000], [T - H, 900]] : [[T - 5 * H, 5000], [T - 4 * H, 40000], [T - 3 * H, 9000], [T - 2 * H, 1500], [T - H, 900]]) }, w = makeWard({ data, now: () => T });
   assert.equal(await w.exhume(), 1); const v = w.view('x'), g = v.graves[0]; assert.equal(g.s, 'A'); assert.equal(g.peak, 40000); assert.equal(g.died, T - 2 * H); assert.equal(v.day.found, 1); assert.equal(v.tally.buried, 0); assert.equal(await w.exhume(), 0);
 });
+test('candles keep burning down on the quick service alone, and wallet counts survive', async () => {
+  let t = T, liq = 50000; const q = () => ({ ...ok, liq, w1: null, w24: null, pool: 'other', s: 'zz', at: t }), w = makeWard({ now: () => t, data: { discover: async () => [{ ...ok, at: t }], quick: async () => [q()], refresh: async () => { throw Object.assign(new Error('HTTP 429'), { status: 429 }); } } });
+  await w.discover(); t += 60e3; await w.round(); const c = w.view('a').candles[0]; assert.equal(c.w24, ok.w24); assert.equal(c.s, 'OK'); assert.equal(c.liq, 50000); liq = 100; for (let i = 0; i < 2; i++) { t += 60e3; await w.round(); } assert.equal(w.view('a').graves[0].cause, 'pulled'); assert.equal(w.view('a').day.found, 0);
+});

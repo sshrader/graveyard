@@ -35,7 +35,7 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     }
     const old = now() - 7 * 24 * HOUR; if (S.calls.length > 50000 || (S.calls[0] && S.calls[0].done && S.calls[0].at < old)) S.calls = S.calls.filter((k) => !k.done || k.at >= old);
   }
-  const wanted = (m) => S.calls.some((k) => k.mint === m && !k.done);
+  let lastSlow = 0; const wanted = (m) => S.calls.some((k) => k.mint === m && !k.done);
 
   async function discover() {
     const l = (await data.discover()).filter((c) => c.born && now() - c.born < YOUNG && c.mc && decent(c) && !S.coins[c.mint]).sort((a, b) => (b.v1 || 0) - (a.v1 || 0));
@@ -43,7 +43,12 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
   }
   async function round() {
     for (const [m, c] of Object.entries(S.coins)) if (!wanted(m) && ((c.dead && now() - c.dead > 6 * HOUR) || (!c.dead && (now() - (c.born || c.first) > KEEP || now() - c.at > 3 * HOUR)))) { delete S.coins[m]; dirty = true; }
-    const l = Object.values(S.coins).filter((c) => c.pool); if (l.length) { for (const c of await data.refresh(l.map((x) => x.pool))) if (S.coins[c.mint] && S.coins[c.mint].pool === c.pool) { S.coins[c.mint] = merge(c); judge(S.coins[c.mint]); dirty = true; } }
+    const l = Object.values(S.coins).filter((c) => c.pool), take = (c) => { S.coins[c.mint] = merge(c); judge(S.coins[c.mint]); dirty = true; };
+    if (l.length) {
+      // Wallet counts and names come from the slower service every few minutes. In between, the last wallet count is kept.
+      let quick = !!data.quick, err = null; if (quick) try { for (const c of await data.quick(l.map((x) => x.mint))) { const o = S.coins[c.mint]; if (o) take({ ...c, pool: o.pool, s: o.s, name: o.name, born: o.born || c.born, w1: o.w1, w24: o.w24 }); } } catch (e) { quick = false; err = e; }
+      if (!quick || now() - lastSlow > 6 * 60e3) try { const got = await data.refresh(l.map((x) => x.pool)); lastSlow = now(); for (const c of got) { const o = S.coins[c.mint]; if (!o || o.pool !== c.pool) continue; if (quick) { o.w1 = c.w1; o.w24 = c.w24; dirty = true; } else take(c); } } catch (e) { if (!quick) { settle(); save(); throw err || e; } }
+    }
     settle(); save();
   }
 

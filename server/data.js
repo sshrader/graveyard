@@ -41,6 +41,8 @@ export function makeData({ fetchFn = fetch, gap = 1500 } = {}) {
     async discover() { const out = []; let err; for (const q of ['duration=1h&page=1', 'duration=1h&page=2', 'duration=6h&page=1']) try { out.push(...poolsOf(await gecko('/networks/solana/trending_pools?include=base_token&' + q))); } catch (e) { err = e; } if (!out.length && err) throw err; return best(out); },
     // Today's busiest graduated coins, living and dead. This is where coins that died before we looked are found.
     async today(page) { return poolsOf(await gecko('/networks/solana/dexes/pumpswap/pools?include=base_token&sort=h24_tx_count_desc&page=' + page, 'dig')); },
+    // The minute-by-minute numbers, from DexScreener, which allows far more questions. It doesn't count wallets.
+    async quick(mints) { const out = []; let bad = null; for (let i = 0; i < mints.length; i += 30) { const b = mints.slice(i, i + 30); try { const r = await get(DEX() + '/tokens/v1/solana/' + b.join(',')); for (const m of b) { const c = fromDex(r, m); if (c && c.mint === m) out.push(c); } } catch (e) { bad = e; } } if (bad && !out.length) throw bad; return out; },
     async refresh(pools) { const out = []; for (let i = 0; i < pools.length; i += 30) out.push(...poolsOf(await gecko('/networks/solana/pools/multi/' + pools.slice(i, i + 30).join(',') + '?include=base_token'))); return out; },
     // One coin, by its own address or its pool's address.
     async find(a) {
