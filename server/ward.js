@@ -23,7 +23,7 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
   // A coin must look dead twice in a row before it is buried, so one bad reading never kills a healthy coin.
   function judge(c) {
     const v = examine(c, now()); c.state = v.state;
-    if (c.dead) { const g = S.graves.find((x) => x.mint === c.mint && !x.rose); if (g && v.state === 'burning' && c.mc > g.mc * 3 && c.v1 > 5000) { g.rose = now(); S.tally.rose++; c.dead = 0; c.doubt = 0; dirty = true; } return v; }
+    if (c.dead) { const g = S.graves.find((x) => x.mint === c.mint && !x.rose); if (g && v.state === 'burning' && ((c.mc > g.mc * 3 && c.v1 > 5000) || (g.cause === 'silent' && c.t1 >= 20 && c.v1 > 1000))) { g.rose = now(); S.tally.rose++; c.dead = 0; c.doubt = 0; dirty = true; } return v; }
     if (v.state === 'dead') { c.doubt = (c.doubt || 0) + 1; if (c.doubt >= 2) bury(c, v); } else c.doubt = 0;
     return v;
   }
@@ -46,7 +46,7 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     const l = Object.values(S.coins).filter((c) => c.pool), take = (c) => { S.coins[c.mint] = merge(c); judge(S.coins[c.mint]); dirty = true; };
     if (l.length) {
       // Wallet counts and names come from the slower service every few minutes. In between, the last wallet count is kept.
-      let quick = !!data.quick, err = null; if (quick) try { for (const c of await data.quick(l.map((x) => x.mint))) { const o = S.coins[c.mint]; if (o) take({ ...c, pool: o.pool, s: o.s, name: o.name, born: o.born || c.born, w1: o.w1, w24: o.w24 }); } } catch (e) { quick = false; err = e; }
+      let quick = !!data.quick, err = null; if (quick) try { for (const c of await data.quick(l.map((x) => x.mint), Object.fromEntries(l.map((x) => [x.mint, x.pool])))) { const o = S.coins[c.mint]; if (o) take({ ...c, pool: o.pool, s: o.s, name: o.name, born: o.born || c.born, w1: o.w1, w24: o.w24 }); } } catch (e) { quick = false; err = e; }
       if (!quick || now() - lastSlow > 6 * 60e3) try { const got = await data.refresh(l.map((x) => x.pool)); lastSlow = now(); for (const c of got) { const o = S.coins[c.mint]; if (!o || o.pool !== c.pool) continue; if (quick) { o.w1 = c.w1; o.w24 = c.w24; dirty = true; } else take(c); } } catch (e) { if (!quick) { settle(); save(); throw err || e; } }
     }
     settle(); save();

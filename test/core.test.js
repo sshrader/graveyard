@@ -22,6 +22,7 @@ const pool = (x = {}) => ({ id: 'solana_p', attributes: { address: M('B'), name:
 test('reads both price services', () => {
   const c = fromPool(pool()); assert.equal(c.mint, M('A')); assert.equal(c.mc, 600000); assert.equal(c.t24, 500); assert.equal(c.w24, 200); assert.equal(c.s, 'OK'); assert.equal(fromPool({}), null);
   const d = fromDex([{ chainId: 'solana', pairAddress: M('B'), baseToken: { address: M('A'), symbol: 'OK', name: 'Ok' }, liquidity: { usd: 5 }, txns: { h1: { buys: 1, sells: 2 } } }], M('A')); assert.equal(d.t1, 3); assert.equal(d.w24, null); assert.equal(fromDex({ error: 1 }, M('A')), null);
+  const pr = (pool, liq, n) => ({ chainId: 'solana', pairAddress: pool, baseToken: { address: M('A'), symbol: 'OK', name: 'Ok' }, liquidity: { usd: liq }, volume: { h1: n * 10 }, txns: { h1: { buys: n, sells: 0 } } }), two = [pr(M('D'), 90000, 0), pr(M('B'), 50000, 70)]; assert.equal(fromDex(two, M('A')).t1, 70); assert.equal(fromDex(two, M('A')).liq, 140000); assert.equal(fromDex(two, M('A'), M('B')).liq, 50000); assert.equal(fromDex(two, M('A'), M('D')).t1, 0);
   assert.equal(decent({ s: 'HITLER', name: 'x' }), false);
 });
 test('backs off when told to slow down, and falls back to DexScreener', async () => {

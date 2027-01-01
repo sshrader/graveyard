@@ -16,10 +16,12 @@ export function fromPool(p, names) {
   return { mint, pool: clean(a.address, 44), s: clean(tok.symbol || String(a.name || '').split(' / ')[0], 12) || '?', name: clean(tok.name || tok.symbol || String(a.name || '').split(' / ')[0], 40), px, mc, liq: num(a.reserve_in_usd), v1: num(v.h1), v24: num(v.h24), t1: sum(h('h1'), 'buys', 'sells'), t24: sum(h('h24'), 'buys', 'sells'), w1: sum(h('h1'), 'buyers', 'sellers'), w24: sum(h('h24'), 'buyers', 'sellers'), c1: num(c.h1), c24, born: a.pool_created_at ? Date.parse(a.pool_created_at) || null : null, at: Date.now() };
 }
 const poolsOf = (r) => { const names = new Map(((r && r.included) || []).filter((x) => x.type === 'token').map((x) => [x.id, x.attributes || {}])), d = r && r.data; return (Array.isArray(d) ? d : d ? [d] : []).map((p) => fromPool(p, names)).filter(Boolean); };
-export function fromDex(pairs, a) {
-  const p = (Array.isArray(pairs) ? pairs : []).filter((x) => x && x.chainId === 'solana' && x.baseToken && (x.baseToken.address === a || x.pairAddress === a)).sort((x, y) => ((y.liquidity || {}).usd || 0) - ((x.liquidity || {}).usd || 0))[0]; if (!p) return null;
-  const t = (k) => { const o = (p.txns || {})[k]; return o ? (num(o.buys) || 0) + (num(o.sells) || 0) : null; }, v = p.volume || {}, c = p.priceChange || {};
-  return { mint: p.baseToken.address, pool: clean(p.pairAddress, 44), s: clean(p.baseToken.symbol, 12) || '?', name: clean(p.baseToken.name, 40), px: num(p.priceUsd), mc: num(p.marketCap) || num(p.fdv), liq: num((p.liquidity || {}).usd), v1: num(v.h1), v24: num(v.h24), t1: t('h1'), t24: t('h24'), w1: null, w24: null, c1: num(c.h1), c24: num(c.h24), born: num(p.pairCreatedAt), at: Date.now() };
+/** One coin from DexScreener's list of pools. With a pool named, that pool's numbers. Otherwise the deepest pool's price, and the
+ *  trading of every pool added up, because a coin with one idle pool and one busy one is not dead. */
+export function fromDex(pairs, a, pool) {
+  const all = (Array.isArray(pairs) ? pairs : []).filter((x) => x && x.chainId === 'solana' && x.baseToken && (x.baseToken.address === a || x.pairAddress === a)).sort((x, y) => ((y.liquidity || {}).usd || 0) - ((x.liquidity || {}).usd || 0)), named = pool && all.find((x) => x.pairAddress === pool), p = named || all[0]; if (!p) return null;
+  const l = named ? [named] : all.filter((x) => x.baseToken.address === p.baseToken.address), add = (f) => { const v = l.map(f).filter((x) => x != null); return v.length ? v.reduce((m, x) => m + x, 0) : null; }, t = (k) => add((x) => { const o = (x.txns || {})[k]; return o ? (num(o.buys) || 0) + (num(o.sells) || 0) : null; }), c = p.priceChange || {}, born = l.map((x) => num(x.pairCreatedAt)).filter(Boolean);
+  return { mint: p.baseToken.address, pool: clean(p.pairAddress, 44), s: clean(p.baseToken.symbol, 12) || '?', name: clean(p.baseToken.name, 40), px: num(p.priceUsd), mc: num(p.marketCap) || num(p.fdv), liq: add((x) => num((x.liquidity || {}).usd)), v1: add((x) => num((x.volume || {}).h1)), v24: add((x) => num((x.volume || {}).h24)), t1: t('h1'), t24: t('h24'), w1: null, w24: null, c1: num(c.h1), c24: num(c.h24), born: born.length ? Math.min(...born) : null, at: Date.now() };
 }
 
 export function makeData({ fetchFn = fetch, gap = 1500 } = {}) {
@@ -42,7 +44,7 @@ export function makeData({ fetchFn = fetch, gap = 1500 } = {}) {
     // Today's busiest graduated coins, living and dead. This is where coins that died before we looked are found.
     async today(page) { return poolsOf(await gecko('/networks/solana/dexes/pumpswap/pools?include=base_token&sort=h24_tx_count_desc&page=' + page, 'dig')); },
     // The minute-by-minute numbers, from DexScreener, which allows far more questions. It doesn't count wallets.
-    async quick(mints) { const out = []; let bad = null; for (let i = 0; i < mints.length; i += 30) { const b = mints.slice(i, i + 30); try { const r = await get(DEX() + '/tokens/v1/solana/' + b.join(',')); for (const m of b) { const c = fromDex(r, m); if (c && c.mint === m) out.push(c); } } catch (e) { bad = e; } } if (bad && !out.length) throw bad; return out; },
+    async quick(mints, pools = {}) { const out = []; let bad = null; for (let i = 0; i < mints.length; i += 30) { const b = mints.slice(i, i + 30); try { const r = await get(DEX() + '/tokens/v1/solana/' + b.join(',')); for (const m of b) { const c = fromDex(r, m, pools[m]); if (c && c.mint === m) out.push(c); } } catch (e) { bad = e; } } if (bad && !out.length) throw bad; return out; },
     async refresh(pools) { const out = []; for (let i = 0; i < pools.length; i += 30) out.push(...poolsOf(await gecko('/networks/solana/pools/multi/' + pools.slice(i, i + 30).join(',') + '?include=base_token'))); return out; },
     // One coin, by its own address or its pool's address.
     async find(a) {
