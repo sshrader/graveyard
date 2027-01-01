@@ -1,4 +1,4 @@
-# Graveyard Shift
+# Rug Undertaker
 
 New Solana coins burn as candles. When one dies, its candle goes out and a headstone goes up with a cause of death.
 

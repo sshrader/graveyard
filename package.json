@@ -1,9 +1,9 @@
 {
-  "name": "graveyard-shift",
+  "name": "rug-undertaker",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Graveyard Shift: new Solana coins burn as candles. When one dies, it gets a headstone and a cause of death.",
+  "description": "Rug Undertaker: new Solana coins burn as candles. When one dies, it gets a headstone and a cause of death.",
   "scripts": {
     "start": "node server/index.js",
     "demo": "DEMO=1 node server/index.js",

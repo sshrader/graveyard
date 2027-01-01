@@ -21,7 +21,7 @@ export function makeAlerts({ dir, contact = 'https://github.com/sshrader/graveya
     if (b.add) { if (!p.subs.length) return { error: 'Turn on alerts first.' }; if (!p.coins.some((c) => c.mint === b.add.mint)) { if (p.coins.length >= MAX) return { error: `You can watch ${MAX} coins for now. Stop watching one first.` }; p.coins.push(b.add); } }
     if (b.remove) p.coins = p.coins.filter((c) => c.mint !== b.remove); if (b.off) p.subs = [];
     if (p.subs.length || p.coins.length) S.people[id] = p; else delete S.people[id]; dirty = true; save();
-    if (fresh) tell(id, { title: 'Alerts are on', body: 'The keeper will tap you on the shoulder when a coin you watch starts to go.', url: '/plot' }); return { ok: true, ...view(id) };
+    if (fresh) tell(id, { title: 'Alerts are on', body: 'The undertaker will tap you on the shoulder when a coin you watch starts to go.', url: '/plot' }); return { ok: true, ...view(id) };
   }
   // What changed enough to wake somebody up. w is what we remember about the coin; each kind goes out at most once an hour.
   function news(w, c) {

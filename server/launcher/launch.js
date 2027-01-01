@@ -15,7 +15,7 @@ const RETRY_MS = Number(process.env.LAUNCH_RETRY_MS) || 1500;
 module.exports = function makeLaunch(pad) {
 // Step 1: the admin's wallet signs a free message and gets a launch session for one coin.
 const challenges = new Map();
-const challengeMessage = (wallet, nonce, expires) => 'GRAVEYARD SHIFT\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
+const challengeMessage = (wallet, nonce, expires) => 'RUG UNDERTAKER\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
 // Public launches (/launch): on unless PUBLIC_LAUNCH=off. No admin token, but sign-ins and uploads are rate limited per address.
 const publicOn = () => false; // only the admin launches here
 function guardPublic(req, res, what, max) {
