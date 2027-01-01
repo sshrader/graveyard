@@ -1,0 +1,54 @@
+// Where the numbers come from. GeckoTerminal is free without a key and counts separate buyers and sellers, which is what gives
+// the fakes away. DexScreener is the spare for looking up one coin. Calls are spaced out, because both limit how often we may ask.
+const GECKO = () => process.env.GECKO_URL || 'https://api.geckoterminal.com/api/v2', DEX = () => process.env.DEX_URL || 'https://api.dexscreener.com';
+export const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const MAJORS = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+const num = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
+export const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
+const RUDE = /nigg|\bfag|hitler|nazi|\brap(e|ist)|kike|chink|cunt|trann|retard/i;
+export const decent = (c) => !RUDE.test(c.s + ' ' + c.name);
+
+export function fromPool(p, names) {
+  const a = p && p.attributes, rel = p && p.relationships, id = rel && rel.base_token && rel.base_token.data && rel.base_token.data.id; if (!a || !id) return null;
+  const mint = String(id).replace(/^solana_/, ''); if (!MINT.test(mint) || MAJORS.has(mint)) return null;
+  const t = a.transactions || {}, h = (k) => t[k] || {}, sum = (o, x, y) => (num(o[x]) == null && num(o[y]) == null ? null : (num(o[x]) || 0) + (num(o[y]) || 0)), v = a.volume_usd || {}, c = a.price_change_percentage || {}, tok = (names && names.get(String(id))) || {};
+  const px = num(a.base_token_price_usd), c24 = num(c.h24), mc = num(a.market_cap_usd) || num(a.fdv_usd);
+  return { mint, pool: clean(a.address, 44), s: clean(tok.symbol || String(a.name || '').split(' / ')[0], 12) || '?', name: clean(tok.name || tok.symbol || String(a.name || '').split(' / ')[0], 40), px, mc, liq: num(a.reserve_in_usd), v1: num(v.h1), v24: num(v.h24), t1: sum(h('h1'), 'buys', 'sells'), t24: sum(h('h24'), 'buys', 'sells'), w1: sum(h('h1'), 'buyers', 'sellers'), w24: sum(h('h24'), 'buyers', 'sellers'), c1: num(c.h1), c24, born: a.pool_created_at ? Date.parse(a.pool_created_at) || null : null, at: Date.now() };
+}
+const poolsOf = (r) => { const names = new Map(((r && r.included) || []).filter((x) => x.type === 'token').map((x) => [x.id, x.attributes || {}])), d = r && r.data; return (Array.isArray(d) ? d : d ? [d] : []).map((p) => fromPool(p, names)).filter(Boolean); };
+export function fromDex(pairs, a) {
+  const p = (Array.isArray(pairs) ? pairs : []).filter((x) => x && x.chainId === 'solana' && x.baseToken && (x.baseToken.address === a || x.pairAddress === a)).sort((x, y) => ((y.liquidity || {}).usd || 0) - ((x.liquidity || {}).usd || 0))[0]; if (!p) return null;
+  const t = (k) => { const o = (p.txns || {})[k]; return o ? (num(o.buys) || 0) + (num(o.sells) || 0) : null; }, v = p.volume || {}, c = p.priceChange || {};
+  return { mint: p.baseToken.address, pool: clean(p.pairAddress, 44), s: clean(p.baseToken.symbol, 12) || '?', name: clean(p.baseToken.name, 40), px: num(p.priceUsd), mc: num(p.marketCap) || num(p.fdv), liq: num((p.liquidity || {}).usd), v1: num(v.h1), v24: num(v.h24), t1: t('h1'), t24: t('h24'), w1: null, w24: null, c1: num(c.h1), c24: num(c.h24), born: num(p.pairCreatedAt), at: Date.now() };
+}
+
+export function makeData({ fetchFn = fetch, gap = 2500 } = {}) {
+  let chain = Promise.resolve(), rest = 0, waiting = 0;
+  const stat = { ok: 0, bad: 0, last: '' };
+  async function get(url) { const r = await fetchFn(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); return r.json(); }
+  // One GeckoTerminal call at a time with a pause between. After "too many requests", everything waits a minute.
+  function gecko(path) {
+    if (waiting > 12) return Promise.reject(Object.assign(new Error('busy'), { status: 429 })); waiting++;
+    const job = chain.then(async () => { if (Date.now() < rest) throw Object.assign(new Error('resting'), { status: 429 }); try { const j = await get(GECKO() + path); stat.ok++; return j; } catch (e) { stat.bad++; stat.last = e.message; if (e.status === 429) rest = Date.now() + 60000; throw e; } });
+    chain = job.catch(() => {}).then(() => new Promise((r) => setTimeout(r, gap))); return job.finally(() => { waiting--; });
+  }
+  const best = (l) => [...l.reduce((m, c) => { const o = m.get(c.mint); if (!o || (c.liq || 0) > (o.liq || 0)) m.set(c.mint, c); return m; }, new Map()).values()];
+  return {
+    stat,
+    // Busy pools right now; the ward keeps the young ones.
+    async discover() { const out = []; let err; for (const q of ['duration=1h&page=1', 'duration=1h&page=2', 'duration=6h&page=1']) try { out.push(...poolsOf(await gecko('/networks/solana/trending_pools?include=base_token&' + q))); } catch (e) { err = e; } if (!out.length && err) throw err; return best(out); },
+    async refresh(pools) { const out = []; for (let i = 0; i < pools.length; i += 30) out.push(...poolsOf(await gecko('/networks/solana/pools/multi/' + pools.slice(i, i + 30).join(',') + '?include=base_token'))); return out; },
+    // One coin, by its own address or its pool's address.
+    async find(a) {
+      let l = []; try { l = poolsOf(await gecko('/networks/solana/tokens/' + a + '/pools?include=base_token')).filter((c) => c.mint === a); if (!l.length) l = poolsOf(await gecko('/networks/solana/pools/' + a + '?include=base_token')); } catch (e) { if (e.status !== 404 && e.status !== 429 && e.status !== undefined && e.status < 500) throw e; }
+      if (l.length) return best(l)[0];
+      let c = fromDex(await get(DEX() + '/tokens/v1/solana/' + a), a); if (!c) { const r = await get(DEX() + '/latest/dex/pairs/solana/' + a).catch(() => null); c = r && fromDex(r.pairs, a); } return c || null;
+    },
+    // Its life as a line, as market caps. Candles give prices, so they are scaled by today's market cap over today's price.
+    async life(c) {
+      if (!c.pool || !c.px || !c.mc) return []; const age = c.born ? Date.now() - c.born : 0, [unit, agg] = age < 8 * 3600e3 ? ['minute', 5] : age < 48 * 3600e3 ? ['minute', 15] : age < 30 * 864e5 ? ['hour', 4] : ['day', 1];
+      const r = await gecko(`/networks/solana/pools/${c.pool}/ohlcv/${unit}?aggregate=${agg}&limit=200&currency=usd`), l = r && r.data && r.data.attributes && r.data.attributes.ohlcv_list; if (!Array.isArray(l)) return [];
+      return l.filter((x) => Array.isArray(x) && x[0] && x[4] > 0).sort((x, y) => x[0] - y[0]).map((x) => [x[0] * 1000, Math.round((x[4] / c.px) * c.mc)]);
+    },
+  };
+}

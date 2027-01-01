@@ -1,0 +1,39 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { examine, obituary, money, span } from '../server/verdict.js'; import { fromPool, fromDex, makeData, decent } from '../server/data.js'; import { makeWard } from '../server/ward.js';
+const H = 3600e3, T = 1.8e12, M = (c) => c.repeat(43), ok = { mint: M('A'), pool: M('B'), s: 'OK', name: 'Ok', mc: 634000, liq: 62000, v1: 400000, v24: 5.18e6, t1: 9000, t24: 144400, w24: 9800, c1: -9, born: T - 10 * H };
+const S = (x) => examine({ ...ok, ...x }, T).state;
+test('real coins read live today are judged sensibly', () => {
+  assert.equal(S({}), 'burning');                                                        // busy, 9.8K traders
+  assert.equal(S({ mc: 274000, liq: 30000, v24: 3.6e6, t24: 153000, w24: 20000 }), 'burning');
+  assert.equal(S({ mc: 110490, liq: 178000, v24: 13.8e6, t24: 36464, w24: 2004 }), 'burning');
+  assert.equal(S({ mc: 55e6, liq: 0, v24: 19.5e6, t24: 44150, w24: 25 }), 'fake');       // 25 wallets
+  assert.equal(S({ mc: 69.5e6, liq: 0, v24: 125.8e6, t24: 42573, w24: 4633 }), 'fake');  // huge, nothing to sell into
+  assert.equal(S({ mc: 1090, liq: 1100, v1: 20, v24: 24400, t1: 2, t24: 800, w24: 72, peak: 40000 }), 'dead');
+});
+test('each cause of death', () => {
+  const c = (x) => examine({ ...ok, ...x }, T).cause; assert.equal(c({ liq: 200, liqHigh: 40000 }), 'pulled'); assert.equal(c({ liq: 200 }), 'dry'); assert.equal(c({ t1: 0, v1: 0 }), 'silent'); assert.equal(c({ mc: 5000, peak: 90000, v1: 300 }), 'sold');
+  assert.equal(S({ t1: 0, v1: 0, born: T - 20 * 60e3 }), 'burning'); assert.equal(S({ mc: 5000, peak: 90000, v1: 30000 }), 'weak'); assert.equal(S({ mc: null }), 'unknown');
+  assert.equal(obituary(ok, { cause: 'sold' }), obituary(ok, { cause: 'sold' }));
+});
+test('missing wallet counts never make a coin look faked', () => assert.equal(S({ w24: null }), 'burning'));
+test('numbers and ages read well', () => { assert.deepEqual([money(999), money(1234), money(56789), money(1.5e6), money(2e9), money(0), money(null)], ['$999', '$1.2K', '$57K', '$1.50M', '$2.00B', '$0', 'unknown']); assert.deepEqual([span(30e3), span(59 * 60e3), span(9 * H + 12 * 60e3), span(30 * H), span(72 * H)], ['1m', '59m', '9h 12m', '30h', '3 days']); });
+const pool = (x = {}) => ({ id: 'solana_p', attributes: { address: M('B'), name: 'OK / SOL', base_token_price_usd: '0.0006', fdv_usd: '600000', market_cap_usd: null, reserve_in_usd: '62000', pool_created_at: new Date(Date.now() - 2 * H).toISOString(), volume_usd: { h1: '4000', h24: '90000' }, price_change_percentage: { h1: '-3.1', h24: '20' }, transactions: { h1: { buys: 30, sells: 20, buyers: 11, sellers: 9 }, h24: { buys: 300, sells: 200, buyers: 110, sellers: 90 } }, ...x }, relationships: { base_token: { data: { id: 'solana_' + M('A') } } } });
+test('reads both price services', () => {
+  const c = fromPool(pool()); assert.equal(c.mint, M('A')); assert.equal(c.mc, 600000); assert.equal(c.t24, 500); assert.equal(c.w24, 200); assert.equal(c.s, 'OK'); assert.equal(fromPool({}), null);
+  const d = fromDex([{ chainId: 'solana', pairAddress: M('B'), baseToken: { address: M('A'), symbol: 'OK', name: 'Ok' }, liquidity: { usd: 5 }, txns: { h1: { buys: 1, sells: 2 } } }], M('A')); assert.equal(d.t1, 3); assert.equal(d.w24, null); assert.equal(fromDex({ error: 1 }, M('A')), null);
+  assert.equal(decent({ s: 'HITLER', name: 'x' }), false);
+});
+test('backs off when told to slow down, and falls back to DexScreener', async () => {
+  const seen = []; const d = makeData({ gap: 0, fetchFn: async (u) => { seen.push(u); if (/gecko/.test(u)) return { ok: false, status: 429 }; return { ok: true, json: async () => [{ chainId: 'solana', pairAddress: M('B'), baseToken: { address: M('A'), symbol: 'OK', name: 'Ok' }, marketCap: 5 }] }; } });
+  assert.equal((await d.find(M('A'))).s, 'OK'); await assert.rejects(d.discover()); assert.equal(seen.filter((u) => /gecko/.test(u)).length, 1);
+});
+test('a night on the ward: watched, guessed on, buried once, risen, saved', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gy-')); let t = T, cur = { ...ok }; const now = () => t, data = { discover: async () => [cur, { ...ok, mint: M('C'), pool: M('D'), born: T - 50 * H }], refresh: async () => [{ ...cur, at: t }], find: async (a) => (a === M('A') ? { ...cur, at: t } : null), life: async () => [[T - 9 * H, 10000], [T - H, 900000]] }, w = makeWard({ data, dir, now });
+  await w.discover(); assert.deepEqual(w.view('me').candles.map((c) => c.s), ['OK']);
+  assert.ok(w.guess('me', M('A'), 'out').ok); assert.ok(w.guess('me', M('A'), 'lit').error); assert.ok(w.guess('you', M('A'), 'lit').ok); assert.deepEqual(w.view('me').candles[0].split, [1, 1]);
+  const r = await w.report(M('A')); assert.equal(r.peak, 900000); assert.equal(await w.report(M('E')), null);
+  cur = { ...ok, liq: 100, mc: 3000, v1: 5 }; t += 60e3; await w.round(); assert.equal(w.view('me').graves.length, 0); t += 60e3; await w.round(); const v = w.view('me'); assert.equal(v.graves.length, 1); assert.equal(v.candles.length, 0); assert.equal(v.graves[0].cause, 'pulled'); assert.equal(v.me.right, 1); assert.equal(w.view('you').me.wrong, 1);
+  t += 60e3; await w.round(); assert.equal(w.view('me').graves.length, 1); cur = { ...ok }; t += 60e3; await w.round(); assert.equal(w.view('me').rose.length, 1); assert.equal(w.view('me').tally.rose, 1); assert.equal(w.view('me').candles.length, 1);
+  const again = makeWard({ data, dir, now }); assert.equal(again.view('me').me.right, 1); assert.equal(again.view('me').tally.buried, 1);
+  assert.ok(again.guess('me', M('A'), 'lit').ok); t += 6 * H + 1000; cur = { ...ok, born: t - 9 * H }; await again.round(); assert.equal(again.view('me').me.right, 2); assert.equal(again.view('me').me.best, 2);
+});

@@ -1,0 +1,14 @@
+// Share pictures, 1200 by 630, drawn from the same stones and candles as the page.
+import { Resvg } from '@resvg/resvg-js'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
+import { esc, sky, stone, candle, look } from '../public/art.js'; import { money, span } from '../public/words.js';
+const A = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets'), font = { fontFiles: ['grenze-600', 'sans-500', 'sans-700', 'sc-700'].map((f) => path.join(A, f + '.ttf')), loadSystemFonts: false, defaultFontFamily: 'Alegreya Sans' };
+const T = (x, y, s, size, fam = 'Alegreya Sans', fill = '#fff3d1', w = 700) => `<text x="${x}" y="${y}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${fill}">${esc(s)}</text>`;
+const wrap = (s, n) => s.split(' ').reduce((l, w) => { if ((l[l.length - 1] + ' ' + w).length > n) l.push(w); else l[l.length - 1] += (l[l.length - 1] ? ' ' : '') + w; return l; }, ['']);
+const draw = (b) => Buffer.from(new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">${sky(1200, 630, 130)}<rect width="1200" height="630" fill="#14282c" opacity=".38"/>${b}</svg>`, { font }).render().asPng());
+// Letters the fonts do not have would print as boxes, so they are left out of the picture.
+const plain = (s) => String(s).replace(/[^\x20-\x7e\u00a1-\u017f]/g, '').trim();
+export function coinCard(r, host) {
+  const dead = r.state === 'dead', s = plain(r.s) || r.mint.slice(0, 4), head = wrap(r.head, 17), y = 210, rows = [['Peak', money(r.peak)], [dead ? 'Lived' : 'Age', r.born ? span((r.died || r.at) - r.born) : 'unknown'], [dead ? 'Left' : 'Market cap', dead ? money(r.liq) : money(r.mc)]];
+  return draw(T(64, 92, dead ? 'Cause of death' : "The Coroner's verdict", 34, 'Alegreya Sans', '#dfe6d6') + head.map((l, i) => T(64, y + i * 86, l, 96, 'Grenze Gotisch', '#fff3d1', 600)).join('') + T(64, y + head.length * 86 - 18, '$' + s, 48, 'Alegreya SC', '#ffc861') + rows.map(([k, v], i) => T(64 + i * 210, 470, k, 28, 'Alegreya Sans', '#dfe6d6') + T(64 + i * 210, 514, v, 42)).join('') + T(64, 588, host || 'Graveyard Shift', 30) + `<g transform="translate(800 ${dead ? 130 : 96}) scale(${dead ? 2.9 : 3.3})">${dead ? stone({ mint: r.mint, s, line: r.born ? span((r.died || r.at) - r.born) + ' old' : '', fresh: true }) : candle(look(r))}</g>`);
+}
+let home; export const homeCard = () => (home = home || draw(T(64, 200, 'Graveyard Shift', 128, 'Grenze Gotisch', '#fff3d1', 600) + T(68, 270, 'New Solana coins burn here as candles.', 42) + T(68, 322, 'Most go out before morning.', 42) + [['a', 'HYPE'], ['bq', 'MOON'], ['c7', 'SOON']].map(([m, s], i) => `<g transform="translate(${90 + i * 230} 375) scale(1.35)">${stone({ mint: m, s, fresh: i === 2 })}</g>`).join('') + `<g transform="translate(860 170) scale(2.9)">${candle({ mint: 'x', wax: 0.8, heat: 0.8 })}</g>`));
