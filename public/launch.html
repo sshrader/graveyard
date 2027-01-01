@@ -7,7 +7,7 @@
 <form id="form" autocomplete="off" hidden><fieldset id="tools">  <div class="two"><label class="photo"><span id="photo">Choose a picture</span><input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label><div><label>Name<input id="nm" maxlength="32"></label><label>Ticker<input id="tk" maxlength="10" autocapitalize="characters"></label></div></div>
   <label>Description<textarea id="ds" maxlength="500" rows="3"></textarea></label>
   <div class="two"><label>X / Twitter<input id="tw" maxlength="120" placeholder="@yourcoin"></label><label>Website<input id="ws" maxlength="120"></label></div>
-  <label>First buy, in SOL<input id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
+  <div class="two"><label>First buy, in SOL<input id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label><label>After launch<select id="after"><option value="">Stay on this page</option><option value="gmgn">Open on GMGN</option><option value="pump">Open on pump.fun</option><option value="padre">Open on Padre</option><option value="dex">Open on DexScreener</option></select><small id="afterhint"></small></label></div>
   <div class="acts"><button type="button" class="main" id="rev">Review</button><button type="button" id="air" hidden>Get 1 devnet SOL</button></div>
   <div id="review" hidden><p><strong id="rvtext"></strong></p><p id="rvnote"></p><div class="acts"><button type="button" class="main" id="go">Launch it</button><button type="button" id="edit">Change something</button></div></div></fieldset></form>
 <div class="steps" id="log" role="log"></div><div id="results"></div>
