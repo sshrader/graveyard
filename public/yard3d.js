@@ -58,7 +58,7 @@ export function makeYard({ onOpen, onSay, still }) {
   function clearPlot(p) { if (p.o) { scene.remove(p.o); p.o.userData.words.dispose(); } if (p.m) scene.remove(p.m); p.o = p.m = p.g = null; }
   function setGraves(l) {
     if (first) { first = false; most = Math.max(1, ...l.map((g) => g.peak)); l.forEach((g) => known.add(g.mint + g.died)); const show = still ? 0 : Math.min(2, l.length); l.slice(show, show + plots.length - 2).forEach((g, i) => plant(plots[i < FRONT - 2 ? i + 2 : i + 2], g, i < 2)); queue = l.slice(0, show).reverse().map((g) => ({ ...g, past: true })); if (still) poseStill(); return; }
-    for (const g of l.slice().reverse()) if (!known.has(g.mint + g.died)) { known.add(g.mint + g.died); if (still) { const p = spot(); plant(p, g, true); } else { queue = queue.filter((q) => !q.past); queue.push(g); if (queue.length > 4) { const q = queue.shift(); plant(spot(), q, true); } } }
+    for (const g of l.slice().reverse()) if (!known.has(g.mint + g.died)) { known.add(g.mint + g.died); if (g.found) plant(spot(), g, true); else if (still) { const p = spot(); plant(p, g, true); } else { queue = queue.filter((q) => !q.past); queue.push(g); if (queue.length > 4) { const q = queue.shift(); plant(spot(), q, true); } } }
   }
   const spot = () => plots.find((p) => p.front && !p.o) || plots.filter((p) => p.front).sort((a, b) => a.g.died - b.g.died)[0];
 

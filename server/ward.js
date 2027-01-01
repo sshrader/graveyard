@@ -47,6 +47,19 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     settle(); save();
   }
 
+  // Coins that lived and died today before we were watching. Each must have passed $10K and be dead by the usual rules. When it died is
+  // read off its chart: the last time it was above a tenth of its high. They are marked as found, and never counted as watched.
+  async function exhume({ want = 8, tries = 12 } = {}) {
+    const day = () => S.graves.filter((g) => !g.rose && g.died > now() - YOUNG).length; if (day() >= want) return 0; const pick = new Map(); let bad = null, n = 0;
+    for (let p = 1; p <= 8 && pick.size < tries; p++) { let l; try { l = await data.today(p); } catch (e) { bad = e; break; } for (const c of l) { const age = c.born ? now() - c.born : 0; if (age < HOUR || age > YOUNG || !c.mc || !decent(c) || S.coins[c.mint] || S.graves.some((g) => g.mint === c.mint) || (c.w24 != null && c.w24 < 100)) continue; if (examine(c, now()).state !== 'fake' && ((c.liq != null && c.liq < 1000) || c.t1 === 0 || (c.v1 != null && c.v1 < 1000)) && !pick.has(c.mint)) pick.set(c.mint, c); } }
+    for (const c of [...pick.values()].sort((a, b) => (b.w24 || 0) - (a.w24 || 0)).slice(0, tries)) {
+      if (day() >= want) break; let l; try { l = await data.life(c); } catch (e) { bad = e; if (e.status === 429) break; continue; } if (l.length < 3) continue; const peak = Math.max(...l.map((x) => x[1]), c.mc), v = examine({ ...c, peak }, now()); if (peak < 10000 || v.state !== 'dead') continue;
+      let i = l.length - 1; while (i > 0 && l[i][1] < peak * 0.1) i--; const died = Math.max(c.born, Math.min(now(), (l[i + 1] || l[i])[0])); if (now() - died > YOUNG || S.graves.some((g) => g.mint === c.mint)) continue;
+      S.graves.push({ mint: c.mint, s: c.s, name: c.name, pool: c.pool, born: c.born, died, peak: Math.round(peak), mc: Math.round(c.mc), cause: v.cause, words: obituary(c, v), drop: Math.round(v.drop || 0), rose: 0, found: 1 }); S.graves.sort((a, b) => b.died - a.died); dirty = true; n++;
+    }
+    save(); if (bad && !n) throw bad; return n;
+  }
+
   async function report(a) {
     const had = reports.get(a); if (had && now() - had.at < 45000) return had; if (busy.has(a)) return busy.get(a);
     const job = (async () => {
@@ -67,7 +80,7 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
     const split = {}; for (const k of S.calls) if (!k.done) { const s = (split[k.mint] = split[k.mint] || [0, 0]); s[k.pick === 'lit' ? 0 : 1]++; }
     const mine = Object.fromEntries(S.calls.filter((k) => k.who === who && !k.done).map((k) => [k.mint, { pick: k.pick, end: k.end }])), t0 = now() - 24 * HOUR, day = S.graves.filter((g) => g.died > t0 && !g.rose);
     const why = {}; for (const g of day) why[g.cause] = (why[g.cause] || 0) + 1;
-    return { now: now(), candles: Object.values(S.coins).filter((c) => !c.dead).sort((a, b) => (b.v1 || 0) - (a.v1 || 0)).map((c) => ({ mint: c.mint, s: c.s, name: c.name, mc: c.mc, liq: c.liq, v1: c.v1, v24: c.v24, t1: c.t1, t24: c.t24, w24: c.w24, c1: c.c1, born: c.born, peak: c.peak, state: c.state, split: split[c.mint] || [0, 0] })), graves: S.graves.filter((g) => !g.rose).slice(0, 60).map((g) => ({ ...g, head: CAUSES[g.cause] })), rose: S.graves.filter((g) => g.rose).slice(0, 12), day: { buried: day.length, why: Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => [CAUSES[k], n]) }, tally: S.tally, mine, me: S.people[who] || null, last: S.calls.filter((k) => k.who === who && k.done).slice(-5).reverse().map((k) => ({ s: k.s, mint: k.mint, pick: k.pick, end: k.end2 })) };
+    return { now: now(), candles: Object.values(S.coins).filter((c) => !c.dead).sort((a, b) => (b.v1 || 0) - (a.v1 || 0)).map((c) => ({ mint: c.mint, s: c.s, name: c.name, mc: c.mc, liq: c.liq, v1: c.v1, v24: c.v24, t1: c.t1, t24: c.t24, w24: c.w24, c1: c.c1, born: c.born, peak: c.peak, state: c.state, split: split[c.mint] || [0, 0] })), graves: S.graves.filter((g) => !g.rose).slice(0, 60).map((g) => ({ ...g, head: CAUSES[g.cause] })), rose: S.graves.filter((g) => g.rose).slice(0, 12), day: { buried: day.length, found: day.filter((g) => g.found).length, why: Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => [CAUSES[k], n]) }, tally: S.tally, mine, me: S.people[who] || null, last: S.calls.filter((k) => k.who === who && k.done).slice(-5).reverse().map((k) => ({ s: k.s, mint: k.mint, pick: k.pick, end: k.end2 })) };
   }
-  return { discover, round, report, guess, view, save, state: () => S };
+  return { discover, exhume, round, report, guess, view, save, state: () => S };
 }

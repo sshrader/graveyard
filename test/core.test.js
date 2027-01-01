@@ -38,3 +38,8 @@ test('a night on the ward: watched, guessed on, buried once, risen, saved', asyn
   const again = makeWard({ data, dir, now }); assert.equal(again.view('me').me.right, 1); assert.equal(again.view('me').tally.buried, 1);
   assert.ok(again.guess('me', M('A'), 'lit').ok); t += 6 * H + 1000; cur = { ...ok, born: t - 9 * H }; await again.round(); assert.equal(again.view('me').me.right, 2); assert.equal(again.view('me').me.best, 2);
 });
+test('finds coins that died earlier today, and only those', async () => {
+  const dead = { ...ok, mc: 900, liq: 400, v1: 0, v24: 90000, t1: 0, t24: 3000, w24: 600, born: T - 5 * H }, c = (k, x) => ({ ...dead, mint: M(k), pool: M(k), s: k, ...x }), list = [c('A'), c('B', { w24: 20 }), c('C', { mc: 60000, liq: 20000, v1: 9000, t1: 90 }), c('D'), c('E', { born: T - 20 * 60e3 }), c('F', { born: T - 30 * H }), c('G', { s: 'hitler' })];
+  const data = { today: async (p) => (p === 1 ? list : []), life: async (x) => (x.s === 'D' ? [[T - 5 * H, 4000], [T - 4 * H, 9000], [T - H, 900]] : [[T - 5 * H, 5000], [T - 4 * H, 40000], [T - 3 * H, 9000], [T - 2 * H, 1500], [T - H, 900]]) }, w = makeWard({ data, now: () => T });
+  assert.equal(await w.exhume(), 1); const v = w.view('x'), g = v.graves[0]; assert.equal(g.s, 'A'); assert.equal(g.peak, 40000); assert.equal(g.died, T - 2 * H); assert.equal(v.day.found, 1); assert.equal(v.tally.buried, 0); assert.equal(await w.exhume(), 0);
+});
