@@ -40,8 +40,8 @@ export function examine(c, now = Date.now()) {
 
   let cause = '';
   if (liq != null && liq < L.deadLiq) cause = c.liqHigh && c.liqHigh > L.weakLiq && liq < c.liqHigh * (1 - L.pullDrop / 100) && !(drop >= L.deadDrop && c.slow) ? 'pulled' : 'dry';
-  else if (c.t1 === 0 && age != null && age > L.silentAge) cause = 'silent';
   else if (drop != null && drop >= L.deadDrop && c.v1 != null && c.v1 < L.deadHourVol) cause = 'sold';
+  else if (c.t1 === 0 && age != null && age > L.silentAge) cause = 'silent';
 
   const weak = [];
   if (drop != null && drop >= L.weakDrop) weak.push(`Down ${Math.round(drop)}% from its high`);

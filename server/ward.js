@@ -8,6 +8,8 @@ export function makeWard({ data, dir, now = Date.now, log = () => {} }) {
   const file = dir && path.join(dir, 'ward.json');
   let S = { coins: {}, graves: [], calls: [], people: {}, tally: { buried: 0, rose: 0 } }, dirty = false; const reports = new Map(), busy = new Map();
   if (file) try { S = { ...S, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (e) { if (e.code !== 'ENOENT') { log('ward.json could not be read, kept a copy'); try { fs.copyFileSync(file, file + '.bad-' + now()); } catch (e2) { /* nothing to copy */ } } }
+  // Earlier burials that fell 90% were sometimes put down as silence. The fall is the truer cause.
+  for (const g of S.graves) if (g.cause === 'silent' && g.drop >= 90) { g.cause = 'sold'; g.words = obituary(g, g); dirty = true; }
   const save = () => { if (!file || !dirty) return; dirty = false; fs.writeFileSync(file + '.tmp', JSON.stringify(S)); fs.renameSync(file + '.tmp', file); };
 
   // Take a fresh reading into what we already know about the coin.
